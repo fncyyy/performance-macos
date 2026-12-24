@@ -165,13 +165,15 @@ A performance monitor that slows the Mac down has failed, so these limits block 
 | Disk writes | Under 50 MB a day |
 | History file | Under 100 MB |
 
-Measured on 24 December 2026, on an M4 with about 980 processes, over 20 to 60 seconds each. These include `ps`. The panel and window were measured before history was added, and the History screen hasn't been measured. The first figure is close to the limit and still needs its one-hour run:
+Measured on 25 December 2026, on an M4 with about 980 processes, over 8 to 45 seconds each, including `ps` and `top`:
 
-| | CPU, share of one core | Memory |
-|---|---|---|
-| Nothing open, recording | 0.41 to 0.48% | 15 MB |
-| Panel open | 1.67% | 29 MB |
-| Window open | 2.29% | 57 to 105 MB |
+| | CPU, share of one core |
+|---|---|
+| Nothing open, three readouts in the menu bar | 0.8% |
+| Panel open | About 2% |
+| Overview open | About 3%, right at the limit |
+
+These still need their one-hour run, and memory needs measuring again since the redesign.
 
 In Low Power Mode, everything slows to every 5 s.
 

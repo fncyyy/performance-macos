@@ -82,11 +82,11 @@ made the difference. If no app stands out, it says so instead of guessing.
 A performance monitor shouldn't be the thing slowing you down. Measured on an M4
 Mac with about 980 processes running, including the system tools it calls:
 
-| | Processor, share of one core | Memory |
-|---|---|---|
-| In the menu bar, recording | 0.45% | 15 MB |
-| Panel open | 1.7% | 29 MB |
-| Window open | 2.3% | 57–105 MB |
+| | Share of one CPU core |
+|---|---|
+| Live numbers in the menu bar, recording | 0.8% |
+| Panel open | about 2% |
+| Overview open | about 3% |
 
 ## Private
 
