@@ -25,9 +25,52 @@ private let all = Set(Preferences.MenuBarItem.allCases)
 @Suite struct MenuBarTests {
     @Test func showsWhatWasChosenInAFixedOrder() {
         let readout = MenuBarReadout(live: [reading()], chosen: [.power, .cpu, .memory])
-        #expect(readout.items.map(\.top) == ["CPU", "RAM", "PWR"])
-        #expect(readout.items.map(\.bottom) == ["12%", "71%", "12W"])
-        #expect(readout.tooltip == "CPU 12%\nRAM 71%\nPower 12 W")
+        #expect(readout.items.map(\.top) == ["12%", "RAM", "PWR"])
+        #expect(readout.items.map(\.bottom) == ["65°", "71%", "12W"])
+        #expect(readout.items.map(\.side) == ["CPU", nil, nil])
+        #expect(readout.tooltip == "CPU 12%\nCPU temperature 65°C\nRAM 71%\nPower 12 W")
+
+        let separate = MenuBarReadout(live: [reading()], chosen: [.power, .cpu, .memory], mergesTemperatures: false)
+        #expect(separate.items.map(\.top) == ["CPU", "RAM", "PWR"])
+        #expect(separate.items.map(\.bottom) == ["12%", "71%", "12W"])
+        #expect(separate.tooltip == "CPU 12%\nRAM 71%\nPower 12 W")
+    }
+
+    @Test func mergedTemperaturesAreNotShownTwice() {
+        let merged = MenuBarReadout(live: [reading()], chosen: all)
+        #expect(merged.items.map(\.kind) == [.cpu, .gpu, .memory, .power, .network, .battery])
+        #expect(merged.items.compactMap(\.side) == ["CPU", "GPU"])
+        #expect(MenuBarImage.width(merged) < MenuBarImage.width(MenuBarReadout(live: [reading()], chosen: all, mergesTemperatures: false)))
+        // On its own, a temperature has nothing to go below.
+        let mixed = MenuBarReadout(live: [reading()], chosen: [.cpu, .gpuTemperature])
+        #expect(mixed.items.map(\.kind) == [.cpu, .gpuTemperature])
+        #expect(mixed.items.map(\.side) == ["CPU", nil])
+    }
+
+    @Test func mergingNeedsATemperature() {
+        let bare = reading(sensors: .init())
+        let item = MenuBarReadout(live: [bare], chosen: [.cpu]).items.first
+        #expect(item?.side == nil && item?.top == "CPU" && item?.bottom == "12%")
+        // One missing value changes nothing but the number.
+        let hiccup = MenuBarReadout(live: [reading(), bare], chosen: [.cpu]).items.first
+        #expect(hiccup?.side == "CPU" && hiccup?.top == "12%" && hiccup?.bottom == "–")
+        // Without GPU use, its temperature stands alone.
+        #expect(MenuBarReadout(live: [reading(gpu: nil)], chosen: [.gpu, .gpuTemperature]).items.map(\.kind) == [.gpuTemperature])
+    }
+
+    @Test @MainActor func settingsSayWhereAMergedTemperatureIs() {
+        let preferences = Preferences(defaults: nil)
+        preferences.menuBarItems = [.cpu]
+        func merged(_ now: SystemReading) -> [Preferences.MenuBarItem] {
+            MenuBarChoice.all(now, preferences).filter(\.isMerged).map(\.item)
+        }
+        #expect(merged(reading()) == [.cpuTemperature])
+        #expect(merged(reading(sensors: .init())).isEmpty)
+        preferences.menuBarItems = [.cpu, .gpu]
+        #expect(merged(reading()) == [.cpuTemperature, .gpuTemperature])
+        #expect(merged(reading(gpu: nil)) == [.cpuTemperature])
+        preferences.mergesTemperatures = false
+        #expect(merged(reading()).isEmpty)
     }
 
     @Test func memoryInGigabytes() {
@@ -54,14 +97,14 @@ private let all = Set(Preferences.MenuBarItem.allCases)
     }
 
     @Test func leavesOutMissingHardwareOnceThatIsKnown() {
-        let waiting = MenuBarReadout(live: [], chosen: all)
+        let waiting = MenuBarReadout(live: [], chosen: all, mergesTemperatures: false)
         #expect(waiting.items.map(\.kind) == Preferences.MenuBarItem.allCases)
         #expect(waiting.items.allSatisfy { $0.bottom == "–" })
 
         let bare = reading(gpu: nil, sensors: .init())
         #expect(MenuBarReadout(live: [bare], chosen: all).items.map(\.kind) == [.cpu, .memory, .network])
         // A single missing value doesn't make an item disappear.
-        let hiccup = MenuBarReadout(live: [reading(), bare], chosen: all)
+        let hiccup = MenuBarReadout(live: [reading(), bare], chosen: all, mergesTemperatures: false)
         #expect(hiccup.items.count == all.count)
         #expect(hiccup.items.first { $0.kind == .battery }?.bottom == "–")
     }
@@ -80,7 +123,7 @@ private let all = Set(Preferences.MenuBarItem.allCases)
     }
 
     @Test func widthStaysTheSameAsNumbersChange() {
-        for format in Preferences.MemoryFormat.allCases {
+        for (format, merges) in [(Preferences.MemoryFormat.percent, true), (.gigabytes, true), (.percent, false), (.gigabytes, false)] {
             for total in [16.0, 128] {
                 func width(_ share: Double, _ watts: Double, _ celsius: Double, _ rate: Double) -> CGFloat {
                     var now = reading(cpu: share, used: total * share, total: total, gpu: share, sensors: SensorReading(
@@ -90,7 +133,10 @@ private let all = Set(Preferences.MenuBarItem.allCases)
                     ))
                     now.networkIn = rate
                     now.networkOut = rate
-                    return MenuBarImage.width(MenuBarReadout(live: [now], chosen: all, memoryFormat: format, unit: .fahrenheit))
+                    let readout = MenuBarReadout(
+                        live: [now], chosen: all, mergesTemperatures: merges, memoryFormat: format, unit: .fahrenheit
+                    )
+                    return MenuBarImage.width(readout)
                 }
                 #expect(width(0.01, 4, 9, 0) == width(1, 240, 110, 1.25e9))
             }

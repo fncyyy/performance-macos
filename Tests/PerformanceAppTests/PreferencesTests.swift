@@ -18,6 +18,7 @@ private func withDefaults(_ body: (UserDefaults) throws -> Void) throws {
         try withDefaults { defaults in
             let preferences = Preferences(defaults: defaults)
             #expect(preferences.menuBarItems == [.cpu, .memory, .power])
+            #expect(preferences.mergesTemperatures)
             #expect(preferences.memoryFormat == .percent)
             #expect(preferences.updateInterval == 2)
             #expect(preferences.notifiedKinds == Set(Incident.Kind.allCases))
@@ -34,6 +35,7 @@ private func withDefaults(_ body: (UserDefaults) throws -> Void) throws {
         try withDefaults { defaults in
             let before = Preferences(defaults: defaults)
             before.menuBarItems = [.gpu, .battery]
+            before.mergesTemperatures = false
             before.memoryFormat = .gigabytes
             before.temperatureUnit = .fahrenheit
             before.updateInterval = 5
@@ -45,6 +47,7 @@ private func withDefaults(_ body: (UserDefaults) throws -> Void) throws {
 
             let after = Preferences(defaults: defaults)
             #expect(after.menuBarItems == [.gpu, .battery])
+            #expect(!after.mergesTemperatures)
             #expect(after.memoryFormat == .gigabytes)
             #expect(after.temperatureUnit == .fahrenheit)
             #expect(after.updateInterval == 5)

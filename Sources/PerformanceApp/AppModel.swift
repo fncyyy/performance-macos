@@ -127,8 +127,9 @@ final class AppModel {
         }
     }
 
+    /// Merged ones don't count: they come with every CPU readout, which should stay cheap. They can be ten seconds old.
     private var showsTemperatures: Bool {
-        isPanelOpen || isWindowVisible || !preferences.menuBarItems.isDisjoint(with: [.cpuTemperature, .gpuTemperature])
+        isPanelOpen || isWindowVisible || preferences.menuBarItems.contains { $0.use != nil && !preferences.isMerged($0) }
     }
 
     private var interval: Double {

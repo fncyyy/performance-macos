@@ -33,7 +33,7 @@ Stats already covers live readouts for free, and iStat Menus covers customizatio
 
 | # | Feature | Done when |
 |---|---|---|
-| F1 | **Menu bar item** | Shows the readouts the user picks: CPU, GPU, RAM, total system power, CPU and GPU temperature, network, battery. Marks an incident in progress and an unseen one. |
+| F1 | **Menu bar item** | Shows the readouts the user picks: CPU, GPU, RAM, total system power, CPU and GPU temperature, network, battery. CPU and GPU temperature sit below the use of the same part to save space, which can be turned off. Marks an incident in progress and an unseen one. |
 | F2 | **Now panel and Overview** | Clicking the readouts opens CPU, GPU, RAM and power, each with a graph, details and temperatures, plus the top 5 apps by CPU and by RAM, network and disk. RAM shows as a percentage or as x.x/y.y GB. The window's Overview shows all of it at once. |
 | F3 | **Background view** | Lists everything running, grouped by app, with CPU and memory now and average CPU over the past hour. Common system processes get a plain description. For anything else, it shows the name, the file location and when it started. Can be searched and sorted. |
 | F4 | **Background recorder** | Records from login without the panel being open, survives sleep, restart and crashes, and stays within the limits in section 6. |
@@ -169,7 +169,7 @@ Measured on 25 December 2026, on an M4 with about 980 processes, over 8 to 45 se
 
 | | CPU, share of one core |
 |---|---|
-| Nothing open, three readouts in the menu bar | 0.8% |
+| Nothing open, three readouts in the menu bar | 0.9% |
 | Panel open | About 2% |
 | Overview open | About 3%, right at the limit |
 

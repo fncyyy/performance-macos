@@ -81,13 +81,16 @@ private func close(_ a: Double?, _ b: Double) -> Bool { abs((a ?? .infinity) - b
     @Test func keepsTheBusiestAndTheLargest() {
         var recorder = MinuteRecorder()
         // Busiest first, largest last, and idle ones with neither.
-        var apps: [(id: String, cpu: Double, memory: UInt64)] = (0..<30).map { index in
-            (id: "app \(index)", cpu: Double(30 - index) / 100, memory: UInt64(index + 1))
+        // Spelled out in steps, because older compilers give up on it as one expression.
+        var apps: [(id: String, cpu: Double, memory: UInt64)] = []
+        for index in 0..<30 {
+            let cpu: Double = Double(30 - index) / 100
+            let memory: UInt64 = UInt64(index) + 1
+            apps.append((id: "app \(index)", cpu: cpu, memory: memory))
         }
         apps.append((id: "idle", cpu: 0, memory: 0))
         _ = recorder.add(activity(0, apps: apps))
         let ids = recorder.flush()?.apps.map(\.identity.id)
-        // Spelled out in steps, because older compilers give up on it as one expression.
         let kept: [Int] = Array(0..<10) + Array(20..<30)
         let expected: [String] = kept.map { "app \($0)" }
         #expect(ids == expected)

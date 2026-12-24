@@ -74,6 +74,7 @@ struct WelcomeView: View {
         return LazyVGrid(columns: columns, alignment: .leading, spacing: 6) {
             ForEach(MenuBarChoice.all(model.now, preferences).filter(\.isAvailable)) { choice in
                 Toggle(choice.shortName, isOn: $preferences.menuBarItems.contains(choice)).toggleStyle(.checkbox).font(.callout)
+                    .disabled(choice.isMerged).help(choice.note)
             }
         }
     }

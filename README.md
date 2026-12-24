@@ -31,6 +31,8 @@ app behind each of them, even if you only look hours later.
 
 - **Pick your readouts:** CPU, GPU, RAM, total system power, CPU and GPU
   temperature, network and battery.
+- **Use and temperature in one:** CPU and GPU show their temperature below their
+  use, which saves menu bar space. Settings can split them up.
 - **Click for details:** graphs, every core, what uses your RAM, all temperatures,
   battery health, and the apps using the most.
 - **RAM your way:** `71%` or `11.4/16.0 GB`, everywhere at once.
@@ -84,7 +86,7 @@ Mac with about 980 processes running, including the system tools it calls:
 
 | | Share of one CPU core |
 |---|---|
-| Live numbers in the menu bar, recording | 0.8% |
+| Live numbers in the menu bar, recording | 0.9% |
 | Panel open | about 2% |
 | Overview open | about 3% |
 

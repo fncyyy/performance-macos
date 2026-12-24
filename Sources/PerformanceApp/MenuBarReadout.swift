@@ -7,6 +7,8 @@ struct MenuBarReadout: Equatable, Sendable {
 
     struct Item: Equatable, Sendable {
         var kind: Kind
+        /// Set if `top` is how busy this part is and `bottom` its temperature. Goes sideways next to them.
+        var side: String?
         /// The small first line, or the upload speed.
         var top: String
         var bottom: String
@@ -27,12 +29,18 @@ struct MenuBarReadout: Equatable, Sendable {
     var tooltip = "Performance"
 
     init(
-        live: [SystemReading], chosen: Set<Kind>, memoryFormat: Preferences.MemoryFormat = .percent,
+        live: [SystemReading], chosen: Set<Kind>, mergesTemperatures: Bool = true, memoryFormat: Preferences.MemoryFormat = .percent,
         unit: Preferences.TemperatureUnit = .celsius, ongoing: Incident? = nil, unseen: Incident? = nil
     ) {
-        items = Kind.allCases
-            .filter { chosen.contains($0) && Self.exists($0, in: live) }
-            .map { Self.item($0, live.last, memoryFormat, unit) }
+        for kind in Kind.allCases where chosen.contains(kind) && Self.exists(kind, in: live) {
+            // Already below the use of the same part.
+            if mergesTemperatures, let use = kind.use, items.contains(where: { $0.kind == use }) { continue }
+            var item = Self.item(kind, live.last, memoryFormat, unit)
+            if mergesTemperatures, let warmth = Kind.allCases.first(where: { $0.use == kind }), Self.exists(warmth, in: live) {
+                item = Self.merged(item, Self.item(warmth, live.last, memoryFormat, unit))
+            }
+            items.append(item)
+        }
         badge = ongoing != nil ? .ongoing : unseen != nil ? .unseen : nil
         let incident = (ongoing ?? unseen).map { ["\($0.title). \($0.causeText)"] } ?? []
         let lines = incident + items.map(\.words)
@@ -42,7 +50,8 @@ struct MenuBarReadout: Equatable, Sendable {
     @MainActor init(_ model: AppModel, showsSlowdowns: Bool = true) {
         let preferences = model.preferences
         self.init(
-            live: model.live, chosen: preferences.menuBarItems, memoryFormat: preferences.memoryFormat, unit: preferences.temperatureUnit,
+            live: model.live, chosen: preferences.menuBarItems, mergesTemperatures: preferences.mergesTemperatures,
+            memoryFormat: preferences.memoryFormat, unit: preferences.temperatureUnit,
             ongoing: showsSlowdowns ? model.ongoingIncident : nil, unseen: showsSlowdowns ? model.unseenIncident : nil
         )
     }
@@ -93,6 +102,13 @@ struct MenuBarReadout: Equatable, Sendable {
             if battery?.isCharging == true { item.words += ", charging" }
             return item
         }
+    }
+
+    private static func merged(_ use: Item, _ temperature: Item) -> Item {
+        Item(
+            kind: use.kind, side: use.top, top: use.bottom, bottom: temperature.bottom, widest: use.widest,
+            words: use.words + "\n" + temperature.words
+        )
     }
 
     private static func percent(_ kind: Kind, _ label: String, _ share: Double?, _ name: String) -> Item {

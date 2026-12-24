@@ -26,15 +26,21 @@ enum MenuBarImage {
     /// Goes by the longest text the item can have, not by what it says now.
     static func width(_ item: MenuBarReadout.Item) -> CGFloat {
         if item.kind == .network { return ceil(arrowWidth + size(item.widest, small)) }
+        if item.side != nil { return ceil(sideWidth + max(size(item.widest, pair), size(item.top, pair), size(item.bottom, pair))) }
         return ceil(max(size(item.top, label), size(item.widest, value), size(item.bottom, value)))
     }
 
     // MARK: - Drawing
 
     private static let arrowWidth: CGFloat = 10
+    /// A sideways label and the gap after it.
+    private static let sideWidth: CGFloat = 8
+    private static var sideLabel: NSFont { .systemFont(ofSize: 7, weight: .semibold) }
     private static var label: NSFont { .systemFont(ofSize: 8, weight: .semibold) }
     private static var value: NSFont { .monospacedDigitSystemFont(ofSize: 12, weight: .medium) }
     private static var small: NSFont { .monospacedDigitSystemFont(ofSize: 9, weight: .medium) }
+
+    private static var pair: NSFont { .monospacedDigitSystemFont(ofSize: 10, weight: .medium) }
 
     private static func draw(_ readout: MenuBarReadout) {
         var x: CGFloat = 0
@@ -50,6 +56,10 @@ enum MenuBarImage {
                 text(item.top, small, x + width - size(item.top, small), baseline: 12.5)
                 text("↓", small, x, baseline: 3)
                 text(item.bottom, small, x + width - size(item.bottom, small), baseline: 3)
+            } else if let side = item.side {
+                sideways(side, x)
+                text(item.top, pair, x + sideWidth, baseline: 12.5)
+                text(item.bottom, pair, x + sideWidth, baseline: 2.5)
             } else {
                 text(item.top, label, x, baseline: 13.5)
                 text(item.bottom, value, x, baseline: 2.5)
@@ -60,6 +70,17 @@ enum MenuBarImage {
 
     private static func text(_ string: String, _ font: NSFont, _ x: CGFloat, baseline: CGFloat) {
         (string as NSString).draw(at: NSPoint(x: x, y: baseline + font.descender), withAttributes: attributes(font))
+    }
+
+    /// Reads from bottom to top, centered in the menu bar.
+    private static func sideways(_ string: String, _ x: CGFloat) {
+        NSGraphicsContext.saveGraphicsState()
+        let turn = NSAffineTransform()
+        turn.translateX(by: x + sideLabel.capHeight, yBy: (height - size(string, sideLabel)) / 2)
+        turn.rotate(byDegrees: 90)
+        turn.concat()
+        text(string, sideLabel, 0, baseline: 0)
+        NSGraphicsContext.restoreGraphicsState()
     }
 
     private static func size(_ string: String, _ font: NSFont) -> CGFloat {

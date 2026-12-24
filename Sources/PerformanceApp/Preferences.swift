@@ -10,12 +10,23 @@ final class Preferences {
     enum MenuBarItem: String, CaseIterable, Identifiable {
         case cpu, gpu, memory, power, cpuTemperature, gpuTemperature, network, battery
         var id: Self { self }
+
+        /// For a temperature, how busy the same part is.
+        var use: Self? {
+            switch self {
+            case .cpuTemperature: .cpu
+            case .gpuTemperature: .gpu
+            default: nil
+            }
+        }
     }
 
     enum MemoryFormat: String, CaseIterable { case percent, gigabytes }
     enum TemperatureUnit: String, CaseIterable { case celsius, fahrenheit }
 
     var menuBarItems: Set<MenuBarItem> { didSet { save(menuBarItems.map(\.rawValue).sorted(), "menuBarItems") } }
+    /// Shows CPU and GPU temperature below their use, which takes less room than side by side.
+    var mergesTemperatures: Bool { didSet { save(mergesTemperatures, "mergesTemperatures") } }
     var memoryFormat: MemoryFormat { didSet { save(memoryFormat.rawValue, "memoryFormat") } }
     var temperatureUnit: TemperatureUnit { didSet { save(temperatureUnit.rawValue, "temperatureUnit") } }
     static let updateIntervals = [1.0, 2, 3, 5]
@@ -39,6 +50,7 @@ final class Preferences {
     init(defaults: UserDefaults?) {
         self.defaults = defaults
         menuBarItems = defaults?.stringArray(forKey: "menuBarItems").map { Set($0.compactMap(MenuBarItem.init)) } ?? [.cpu, .memory, .power]
+        mergesTemperatures = defaults?.object(forKey: "mergesTemperatures") as? Bool ?? true
         memoryFormat = defaults?.string(forKey: "memoryFormat").flatMap(MemoryFormat.init) ?? .percent
         temperatureUnit = defaults?.string(forKey: "temperatureUnit").flatMap(TemperatureUnit.init)
             ?? (defaults != nil && Locale.current.measurementSystem == .us ? .fahrenheit : .celsius)
@@ -48,6 +60,12 @@ final class Preferences {
         notifiedKinds = Set(Incident.Kind.allCases.filter { !muted.contains($0.rawValue) })
         ignoredApps = defaults?.dictionary(forKey: "ignoredApps") as? [String: String] ?? [:]
         hasSeenWelcome = defaults?.bool(forKey: "hasSeenWelcome") ?? true
+    }
+
+    /// Whether this temperature is part of another readout instead of one of its own.
+    func isMerged(_ item: MenuBarItem) -> Bool {
+        guard mergesTemperatures, let use = item.use else { return false }
+        return menuBarItems.contains(use)
     }
 
     func setIgnored(_ id: String, name: String, _ isIgnored: Bool) { ignoredApps[id] = isIgnored ? name : nil }

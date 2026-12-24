@@ -7,9 +7,18 @@ struct MenuBarSettings: View {
 
     var body: some View {
         Section {
+            Toggle(isOn: $preferences.mergesTemperatures) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Combine use and temperature")
+                    Text("Shows CPU and GPU temperature below their use, to save space")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                }
+            }
+        }
+        Section {
             ForEach(MenuBarChoice.all(now, preferences)) { choice in
                 Toggle(isOn: $preferences.menuBarItems.contains(choice)) { ChoiceLabel(choice: choice) }
-                    .disabled(!choice.isAvailable)
+                    .disabled(!choice.isAvailable || choice.isMerged)
             }
         } header: {
             Text("Show in the menu bar")
@@ -26,6 +35,8 @@ struct MenuBarChoice: Identifiable {
     let detail: String
     /// Nil if this Mac doesn't have it.
     let value: String?
+    /// Already shown below the use of the same part.
+    var isMerged = false
 
     var id: Preferences.MenuBarItem { item }
     /// For where there's little room.
@@ -33,7 +44,14 @@ struct MenuBarChoice: Identifiable {
     var isAvailable: Bool { value != nil }
 
     @MainActor static func all(_ now: SystemReading?, _ preferences: Preferences) -> [MenuBarChoice] {
-        Preferences.MenuBarItem.allCases.map { choice($0, now, preferences) }
+        var choices = Preferences.MenuBarItem.allCases.map { choice($0, now, preferences) }
+        let available = Set(choices.filter(\.isAvailable).map(\.item))
+        for index in choices.indices {
+            let item = choices[index].item
+            guard let use = item.use else { continue }
+            choices[index].isMerged = preferences.isMerged(item) && available.contains(item) && available.contains(use)
+        }
+        return choices
     }
 
     @MainActor private static func choice(
@@ -74,15 +92,18 @@ struct MenuBarChoice: Identifiable {
         }
     }
 
-    /// Why it can't be turned on.
-    var missingText: String {
-        item == .battery ? "This Mac doesn't have a battery" : "This Mac doesn't report it"
+    /// What it is, or why it can't be changed.
+    var note: String {
+        if isMerged { return "Shown below \(item == .cpuTemperature ? "CPU" : "GPU") use" }
+        if isAvailable { return detail }
+        return item == .battery ? "This Mac doesn't have a battery" : "This Mac doesn't report it"
     }
 }
 
 extension Binding where Value == Set<Preferences.MenuBarItem> {
     @MainActor func contains(_ choice: MenuBarChoice) -> Binding<Bool> {
         let chosen = Binding<Bool>(self, contains: choice.item)
+        if choice.isMerged { return .constant(true) }
         // What this Mac doesn't have never shows, whatever was chosen on another one.
         return choice.isAvailable ? chosen : .constant(false)
     }
@@ -95,7 +116,7 @@ private struct ChoiceLabel: View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(choice.name).foregroundStyle(choice.isAvailable ? .primary : .secondary)
-                Text(choice.isAvailable ? choice.detail : choice.missingText)
+                Text(choice.note)
                     .font(.subheadline).foregroundStyle(.secondary)
             }
             Spacer()
