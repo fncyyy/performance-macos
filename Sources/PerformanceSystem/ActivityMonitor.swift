@@ -19,10 +19,17 @@ public actor ActivityMonitor {
     }
 
     /// Just the totals and sensors, without the processes. Cheap enough to call every second.
-    public func live() -> SystemReading {
+    public func live(isWatched: Bool = true) -> SystemReading {
         var reading = liveSystem.sample()
-        reading.sensors = sensors.sample()
+        reading.sensors = sensors.sample(isWatched: isWatched)
+        if sensors.maximumCapacityIsDue() { Task { await refreshMaximumCapacity() } }
         return reading
+    }
+
+    /// Runs a tool, so readings don't wait for it. The battery's health is unknown until it finishes.
+    private func refreshMaximumCapacity() async {
+        let capacity = await Task.detached(priority: .utility) { BatterySampler.readMaximumCapacity() }.value
+        sensors.setMaximumCapacity(capacity)
     }
 
     /// Rates cover the time since the previous call, so the first call reports none.

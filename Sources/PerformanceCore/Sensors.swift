@@ -111,3 +111,75 @@ public struct MemoryBreakdown: Sendable, Equatable {
         self.cached = cached
     }
 }
+
+/// Picks the temperature sensors worth reading out of the hundreds a Mac has.
+///
+/// Apple doesn't document them. Their names are four characters, and what they mean differs between chips.
+public enum SensorCatalog {
+    /// Which sensors to read, and the part each belongs to.
+    ///
+    /// - Parameters:
+    ///   - names: every sensor this Mac has.
+    ///   - chip: the chip's name, such as "Apple M4 Pro".
+    public static func choose(from names: [String], chip: String) -> [(name: String, part: SensorReading.Temperature.Part)] {
+        let known = generation(of: chip).flatMap { cores[$0] }
+        func pick(_ list: [String]?, otherwise prefixes: [String]) -> [String] {
+            let found = names.filter { list?.contains($0) ?? false }
+            return found.isEmpty ? names.filter { name in prefixes.contains { name.hasPrefix($0) } } : found
+        }
+        // On a chip that isn't in the table, all of a part's sensors together still give a fair average.
+        let parts: [(SensorReading.Temperature.Part, [String])] = [
+            (.cpu, pick(known?.cpu, otherwise: ["Tp", "Te"])),
+            (.gpu, pick(known?.gpu, otherwise: ["Tg"])),
+            (.memory, names.filter { $0.hasPrefix("Tm") }),
+            (.storage, pick(["TH0x"], otherwise: ["TH0"])),
+            (.battery, names.filter { $0.hasPrefix("TB") && $0.hasSuffix("T") }),
+            (.wifi, names.filter { $0 == "TW0P" }),
+        ]
+        return parts.flatMap { part, names in names.map { ($0, part) } }
+    }
+
+    /// A sleeping part of the chip reports about 0, and a broken sensor can report anything.
+    public static func isPlausible(celsius: Double) -> Bool { celsius > 10 && celsius < 130 }
+
+    /// "M4" for "Apple M4 Pro".
+    static func generation(of chip: String) -> String? {
+        let words = chip.components(separatedBy: " ")
+        return words.first { $0.hasPrefix("M") && Int($0.dropFirst()) != nil }
+    }
+
+    /// One sensor per core or so, the same ones other monitors average.
+    ///
+    /// On M4 each core has three in a row, such as Tp00, Tp01 and Tp02: a cool edge, a middle value and the hottest
+    /// spot, which can be 20 degrees apart. These are the middle ones.
+    /// Only M4 was checked on a real Mac. The others follow what other open source monitors use.
+    /// Names a Mac doesn't have are skipped, so each list covers the Pro, Max and Ultra versions too.
+    private static let cores: [String: (cpu: [String], gpu: [String])] = [
+        "M1": (
+            cpu: ["Tp01", "Tp05", "Tp09", "Tp0D", "Tp0H", "Tp0L", "Tp0P", "Tp0T", "Tp0X", "Tp0b"],
+            gpu: ["Tg05", "Tg0D", "Tg0L", "Tg0T"]
+        ),
+        "M2": (
+            cpu: ["Tp01", "Tp05", "Tp09", "Tp0D", "Tp0X", "Tp0b", "Tp0f", "Tp0j", "Tp1h", "Tp1l", "Tp1p", "Tp1t"],
+            gpu: ["Tg0f", "Tg0j"]
+        ),
+        "M3": (
+            cpu: [
+                "Te05", "Te0L", "Te0P", "Te0S", "Tf04", "Tf09", "Tf0A", "Tf0B", "Tf0D", "Tf0E",
+                "Tf44", "Tf49", "Tf4A", "Tf4B", "Tf4D", "Tf4E",
+            ],
+            gpu: ["Tf14", "Tf18", "Tf19", "Tf1A", "Tf24", "Tf28", "Tf29", "Tf2A"]
+        ),
+        "M4": (
+            cpu: ["Te05", "Te09", "Te0H", "Te0S", "Tp01", "Tp05", "Tp09", "Tp0D", "Tp0V", "Tp0Y", "Tp0b", "Tp0e"],
+            gpu: ["Tg0G", "Tg0H", "Tg0K", "Tg0L", "Tg0d", "Tg0e", "Tg0j", "Tg0k", "Tg1U", "Tg1k"]
+        ),
+        "M5": (
+            cpu: [
+                "Tp00", "Tp04", "Tp08", "Tp0C", "Tp0G", "Tp0K", "Tp0O", "Tp0R", "Tp0U", "Tp0X", "Tp0a", "Tp0d",
+                "Tp0g", "Tp0j", "Tp0m", "Tp0p", "Tp0u", "Tp0y",
+            ],
+            gpu: ["Tg0U", "Tg0X", "Tg0d", "Tg0g", "Tg0j", "Tg1Y", "Tg1c", "Tg1g"]
+        ),
+    ]
+}

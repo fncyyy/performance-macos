@@ -157,7 +157,8 @@ struct ProcessSampler {
         return TopOutput.memory(output)
     }
 
-    private static func run(_ path: String, _ arguments: [String]) -> String? {
+    /// Runs a tool that ships with macOS and returns what it printed.
+    static func run(_ path: String, _ arguments: [String]) -> String? {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: path)
         process.arguments = arguments
