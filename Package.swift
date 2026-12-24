@@ -25,6 +25,7 @@ let package = Package(
         ),
         .executableTarget(name: "PerformanceApp", dependencies: ["PerformanceCore", "PerformanceSystem", "PerformanceHistory"]),
         .executableTarget(name: "performance-probe", dependencies: ["PerformanceCore", "PerformanceSystem"]),
+        .testTarget(name: "PerformanceAppTests", dependencies: ["PerformanceApp"]),
         .testTarget(name: "PerformanceCoreTests", dependencies: ["PerformanceCore"]),
         .testTarget(name: "PerformanceHistoryTests", dependencies: ["PerformanceHistory"]),
         .testTarget(name: "PerformanceSystemTests", dependencies: ["PerformanceSystem"]),

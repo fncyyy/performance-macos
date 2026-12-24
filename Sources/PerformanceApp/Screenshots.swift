@@ -8,13 +8,20 @@ enum Screenshots {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         for (suffix, name) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
             let appearance = NSAppearance(named: name)
-            let model = AppModel(isDemo: true)
-            let panel = PanelView(model: model, openWindow: { _ in }).background(Color(nsColor: .windowBackgroundColor))
-            save(panel, titled: false, size: nil, appearance, folder.appendingPathComponent("panel-\(suffix).png"))
+            // A fixed moment, so that the images don't depend on when they were made.
+            let now = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 24, hour: 16, minute: 20)) ?? Date()
+            let model = AppModel(isDemo: true, demoDate: now)
+            let panel = PanelView(model: model, openWindow: { _ in }, openHistory: { _ in }, deleteHistory: {})
+            save(panel.background(Color(nsColor: .windowBackgroundColor)), titled: false, size: nil, appearance,
+                 folder.appendingPathComponent("panel-\(suffix).png"))
 
+            let size = NSSize(width: 1000, height: 620)
             model.selection = "swift"
-            save(ActivityView(model: model), titled: true, size: NSSize(width: 1000, height: 620), appearance,
-                 folder.appendingPathComponent("window-\(suffix).png"))
+            save(MainView(model: model), titled: true, size: size, appearance, folder.appendingPathComponent("window-\(suffix).png"))
+
+            model.screen = .history
+            if let incident = model.recentIncidents.first { model.past.show(incident.id) }
+            save(MainView(model: model), titled: true, size: size, appearance, folder.appendingPathComponent("history-\(suffix).png"))
         }
     }
 
@@ -27,6 +34,7 @@ enum Screenshots {
         window.appearance = appearance
         window.toolbarStyle = .unified
         window.title = "Performance"
+        window.titleVisibility = .hidden
         let controller = NSHostingController(rootView: view)
         window.contentViewController = controller
         window.setContentSize(size ?? controller.sizeThatFits(in: NSSize(width: 340, height: 2000)))

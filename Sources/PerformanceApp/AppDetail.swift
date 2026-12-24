@@ -80,11 +80,15 @@ struct AppDetail: View {
         }
     }
 
-    /// Only ordinary apps can be quit from here, never parts of macOS or this app.
-    private var running: NSRunningApplication? {
-        guard !isDemo, app.identity.kind == .app else { return nil }
+    private var running: NSRunningApplication? { isDemo ? nil : app.identity.running }
+}
+
+extension AppIdentity {
+    /// Only for ordinary apps, never parts of macOS or this app, so it's safe to offer to quit it.
+    @MainActor var running: NSRunningApplication? {
+        guard kind == .app else { return nil }
         return NSWorkspace.shared.runningApplications.first {
-            $0.bundleURL?.path == app.identity.path && $0.processIdentifier != getpid()
+            $0.bundleURL?.path == path && $0.processIdentifier != getpid()
         }
     }
 }

@@ -5,6 +5,8 @@ import SwiftUI
 struct PanelView: View {
     @Bindable var model: AppModel
     let openWindow: (AppUsage.ID?) -> Void
+    let openHistory: (Incident.ID?) -> Void
+    let deleteHistory: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -12,6 +14,8 @@ struct PanelView: View {
                 header(headline)
                 processor(activity.system, color: headline.tone.color)
                 readings(activity.system)
+                Divider().padding(.horizontal, 16)
+                slowdowns
                 Divider().padding(.horizontal, 16)
                 ranked(activity)
             } else {
@@ -91,6 +95,48 @@ struct PanelView: View {
         }
     }
 
+    private var slowdowns: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("Slowdowns").font(.headline)
+                Spacer()
+                Button("Show History") { openHistory(nil) }.controlSize(.small)
+            }
+            .padding(.horizontal, 16)
+            if model.recentIncidents.isEmpty {
+                Text("None recorded in the past 24 hours").font(.callout).foregroundStyle(.secondary)
+                    .padding(.horizontal, 16).padding(.bottom, 6)
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(model.recentIncidents.prefix(2)) { incident in
+                        PanelRow(id: incident.id.uuidString, height: 40, model: model) { openHistory(incident.id) } content: {
+                            Image(systemName: incident.kind.symbol)
+                                .foregroundStyle(incident.isOngoing ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                                .frame(width: 20)
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text(incident.title)
+                                Text(incident.causeText).font(.caption).foregroundStyle(.secondary)
+                            }
+                            .lineLimit(1)
+                            Spacer(minLength: 8)
+                            Text(when(incident))
+                                .monospacedDigit().foregroundStyle(.secondary).fixedSize()
+                        }
+                        .help(incident.causeText)
+                    }
+                }
+                .padding(.horizontal, 8)
+            }
+        }
+        .padding(.top, 14)
+        .padding(.bottom, 8)
+    }
+
+    private func when(_ incident: Incident) -> String {
+        if incident.isOngoing { return "Now" }
+        return Calendar.current.isDate(incident.start, inSameDayAs: model.isDemo ? model.past.now : Date()) ? HistoryFormat.time(incident.start) : "Yesterday"
+    }
+
     private func ranked(_ activity: Activity) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
@@ -105,9 +151,14 @@ struct PanelView: View {
 
             VStack(spacing: 0) {
                 ForEach(model.ranking == .processor ? activity.busiest(5) : activity.largest(5)) { app in
-                    PanelRow(
-                        app: app, model: model, value: model.ranking == .processor ? Headline.percent(app.cpu) : Format.memory(app)
-                    ) { openWindow(app.id) }
+                    PanelRow(id: app.id, height: 28, model: model) { openWindow(app.id) } content: {
+                        AppIcon(identity: app.identity)
+                        Text(app.name).lineLimit(1).truncationMode(.middle)
+                        Spacer(minLength: 8)
+                        Text(model.ranking == .processor ? Headline.percent(app.cpu) : Format.memory(app))
+                            .monospacedDigit().foregroundStyle(.secondary)
+                    }
+                    .help(app.identity.summary ?? app.identity.origin)
                 }
             }
             .padding(.horizontal, 8)
@@ -124,6 +175,31 @@ struct PanelView: View {
                 Toggle("Show Percentage in Menu Bar", isOn: $model.showsPercentInMenuBar)
                 Toggle("Open at Login", isOn: Binding(get: { model.opensAtLogin }, set: { model.setOpensAtLogin($0) }))
                 Divider()
+                if model.notificationsAreBlocked {
+                    Button("Turn On Notifications in System Settings…") {
+                        let id = Bundle.main.bundleIdentifier ?? ""
+                        URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=\(id)")
+                            .map { _ = NSWorkspace.shared.open($0) }
+                    }
+                }
+                Menu("Notify Me About") {
+                    ForEach(Incident.Kind.allCases, id: \.self) { kind in
+                        Toggle(kind.setting, isOn: Binding(
+                            get: { !model.mutedKinds.contains(kind.rawValue) },
+                            set: { if $0 { model.mutedKinds.remove(kind.rawValue) } else { model.mutedKinds.insert(kind.rawValue) } }
+                        ))
+                    }
+                }
+                .disabled(model.notificationsAreBlocked)
+                if !model.ignoredApps.isEmpty {
+                    Menu("Ignored Apps") {
+                        ForEach(model.ignoredApps.sorted { $0.value < $1.value }, id: \.key) { app in
+                            Button("Stop Ignoring \(app.value)") { model.setIgnored(app.key, name: app.value, false) }
+                        }
+                    }
+                }
+                Button("Delete All History…", action: deleteHistory)
+                Divider()
                 Button("Quit Performance") { NSApp.terminate(nil) }
             } label: {
                 Label("Settings", systemImage: "gearshape")
@@ -135,32 +211,38 @@ struct PanelView: View {
     }
 }
 
-private struct PanelRow: View {
-    let app: AppUsage
-    let model: AppModel
-    let value: String
-    let action: () -> Void
+private extension Incident.Kind {
+    var setting: String {
+        switch self {
+        case .processor: "An Overloaded Processor"
+        case .background: "Apps Busy in the Background"
+        case .memory: "Running Short on Memory"
+        case .heat: "Slowing Down from Heat"
+        }
+    }
+}
 
-    private var isHovered: Bool { model.hoveredApp == app.id }
+private struct PanelRow<Content: View>: View {
+    let id: String
+    let height: CGFloat
+    let model: AppModel
+    let action: () -> Void
+    @ViewBuilder let content: Content
+
+    private var isHovered: Bool { model.hoveredRow == id }
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 8) {
-                AppIcon(identity: app.identity)
-                Text(app.name).lineLimit(1).truncationMode(.middle)
-                Spacer(minLength: 8)
-                Text(value).monospacedDigit().foregroundStyle(.secondary)
-            }
-            .padding(.horizontal, 8)
-            .frame(height: 28)
-            .background(isHovered ? AnyShapeStyle(.quaternary) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 6))
-            .contentShape(.rect)
+            HStack(spacing: 8) { content }
+                .padding(.horizontal, 8)
+                .frame(height: height)
+                .background(isHovered ? AnyShapeStyle(.quaternary) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 6))
+                .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .onHover { inside in
-            if inside { model.hoveredApp = app.id } else if isHovered { model.hoveredApp = nil }
+            if inside { model.hoveredRow = id } else if isHovered { model.hoveredRow = nil }
         }
-        .help(app.identity.summary ?? app.identity.origin)
         .accessibilityElement(children: .combine)
     }
 }
