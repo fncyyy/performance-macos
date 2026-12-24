@@ -33,8 +33,8 @@ Stats already covers live readouts for free, and iStat Menus covers customizatio
 
 | # | Feature | Done when |
 |---|---|---|
-| F1 | **Menu bar item** | Shows a status icon with three states: normal, incident in progress, unseen incident. The user can add CPU % or memory pressure as text. |
-| F2 | **Now panel** | Clicking the icon shows CPU, GPU, memory pressure, disk and network activity, thermal state, and the top 5 apps by CPU and by memory. It opens in under 200 ms. |
+| F1 | **Menu bar item** | Shows the readouts the user picks: CPU, GPU, RAM, total system power, CPU and GPU temperature, network, battery. Marks an incident in progress and an unseen one. |
+| F2 | **Now panel and Overview** | Clicking the readouts opens CPU, GPU, RAM and power, each with a graph, details and temperatures, plus the top 5 apps by CPU and by RAM, network and disk. RAM shows as a percentage or as x.x/y.y GB. The window's Overview shows all of it at once. |
 | F3 | **Background view** | Lists everything running, grouped by app, with CPU and memory now and average CPU over the past hour. Common system processes get a plain description. For anything else, it shows the name, the file location and when it started. Can be searched and sorted. |
 | F4 | **Background recorder** | Records from login without the panel being open, survives sleep, restart and crashes, and stays within the limits in section 6. |
 | F5 | **Incident detection** | Detects the four incident types in section 3, with a start time, an end time and a severity. |
@@ -49,7 +49,6 @@ Stats already covers live readouts for free, and iStat Menus covers customizatio
 | Not in the first version | Reason | When |
 |---|---|---|
 | Fan control | Needs an admin helper, and macOS can take control back. Stats, TG Pro and Macs Fan Control already offer it. | Not planned |
-| Temperatures in degrees | Sensor names change with every chip, which means constant upkeep. The system thermal state answers "is heat slowing me down?" | Reconsider after 1.0 |
 | Command line tool, Shortcuts, alert actions | A real gap in the market, but it depends on incidents being trustworthy first. | 1.1 |
 | Battery drain incidents | Energy data per app is available and will be recorded from day one, but good thresholds need real usage data. | 1.1 |
 | Disk and network incidents | Normal levels vary too much between drives and connections. Both appear as evidence and in the Now panel. | 1.2 |
@@ -120,6 +119,8 @@ Tested on an Apple M4 running macOS 27.4, as a normal user with no admin rights.
 | Thermal state | `ProcessInfo.thermalState` | Readable. Not yet seen under real heat |
 | GPU use | IOKit, `IOAccelerator` statistics | Works, but the field names are undocumented |
 | Total CPU, disk and network totals | Mach, IOKit and `getifaddrs` | Standard calls, not tested here |
+| Total system power, temperatures, fans | The SMC, `AppleSMC` | Works without admin rights, but the keys are undocumented and temperature keys differ per chip. Checked on an M4: power matches the battery's own telemetry. M1, M2, M3 and M5 use published key lists, untested. No fans here to test |
+| Battery | IOKit, `AppleSmartBattery`, and `system_profiler` once a day for its health | Works |
 
 **Known limits**
 - `kernel_task` isn't visible to either process source. Its share is reported as "macOS itself".
@@ -157,7 +158,8 @@ A performance monitor that slows the Mac down has failed, so these limits block 
 
 | Measure | Limit |
 |---|---|
-| Average CPU, panel closed | Under 0.5% of one core, over 1 hour, including `ps` |
+| Average CPU, nothing open, icon only | Under 0.5% of one core, over 1 hour, including `ps` |
+| Average CPU, nothing open, numbers in the menu bar | Under 1% of one core |
 | Average CPU, panel open | Under 3% of one core |
 | Memory, panel closed | Under 80 MB |
 | Disk writes | Under 50 MB a day |
@@ -214,7 +216,7 @@ Each one ends in something you can check.
 | **M5** | History window, actions, settings, first run | All features F1 to F10 are done |
 | **M6** | Beta, tuning, README with screenshots, GitHub release, updates | The release checklist passes |
 
-Left out of what's built so far: choosing how long to keep history, a first-run screen, memory pressure as menu bar text, a severity for incidents, and a button that opens Activity Monitor. None of them is needed for the beta, and the first two may not be needed at all.
+Left out of what's built so far: choosing how long to keep history, memory pressure as menu bar text, a severity for incidents, and a button that opens Activity Monitor. None of them is needed for the beta.
 
 ### Scenarios for M3
 
