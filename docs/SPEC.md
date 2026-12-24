@@ -1,6 +1,6 @@
 # Performance: feature spec
 
-Status, 24 December 2026: in progress. The process reader (M1) is done, along with the menu bar item, Now panel and Background view from M4, which moved up so there is something to use early. Next is the background recorder (M2).
+Status, 24 December 2026: M1 to M5 are built. Still open: M2's 48-hour run, M3's scenarios on a real Mac (they pass as tests with made-up readings, apart from scenario 4), and a few smaller parts listed in section 9. Next is the beta (M6).
 
 ## 1. What we're building
 
@@ -61,7 +61,7 @@ Stats already covers live readouts for free, and iStat Menus covers customizatio
 
 ## 3. Incident types
 
-These thresholds are starting points, to be tuned in milestone 3.
+These thresholds are starting points, to be tuned during the beta.
 
 | Type | Starts when | Ends when |
 |---|---|---|
@@ -87,8 +87,9 @@ An app that was already busy still counts. If one app has at least half of the t
 | Result | Wording |
 |---|---|
 | One app has at least 50% of the increase | "Main cause: **Xcode**" |
-| No app reaches 50%, but one or more have at least 20% | "Mostly **Docker** and **Chrome**" |
-| Nobody reaches 20% | "No single cause. Many apps were busy at once." |
+| No app reaches 50%, but two or three have at least 20% | "Mostly **Docker** and **Chrome**" |
+| Only one app has at least 20%, but under 50% | "Partly **Docker**. The rest was spread over many apps." |
+| Nobody reaches 20%, or four or more do | "No single cause. Many apps were busy at once." |
 | Over 40% can't be matched to an app | "Mostly macOS itself. We can't see further detail." |
 
 The last row is checked first. **The app never guesses.** Saying "no single cause" is a correct result, not a failure.
@@ -134,11 +135,13 @@ How often the app looks depends on what is on screen. This is built:
 |---|---|---|
 | Panel | 2 s | 10 s |
 | Window | 3 s | 10 s |
-| Nothing | 5 s | 20 s |
+| Nothing | 5 s | 30 s |
 
 `ps` understates memory (85 MB for WindowServer against 502 MB in `top`), so while something is on screen the app also runs `top` once a minute. That costs about 325 ms of CPU time, too much to do all the time.
 
-What gets saved, planned for M2:
+When the processor is overloaded, `ps` runs every 5 s, so that a macOS process behind it is found before the slowdown is reported. `top` also runs every 30 minutes with nothing on screen, so that memory during a slowdown is compared with like figures.
+
+What gets saved:
 
 | Data | Every | Kept |
 |---|---|---|
@@ -146,7 +149,7 @@ What gets saved, planned for M2:
 | System averages, plus the top 10 apps by processor and by memory | 1 min | 30 days |
 | Incidents with their cause and evidence | On each incident | 30 days |
 
-Storage is a local SQLite file. A test with made-up data came to 7.4 MB for 7 days without incident detail, so 30 days should take roughly 25 MB. The hard cap is 100 MB, with the oldest data deleted first.
+Storage is a local SQLite file. A simulated 30 days came to 14.6 MB, with about 32 MB of disk writes a day. The hard cap is 100 MB, with the oldest data deleted first.
 
 ## 6. Performance limits
 
@@ -160,11 +163,11 @@ A performance monitor that slows the Mac down has failed, so these limits block 
 | Disk writes | Under 50 MB a day |
 | History file | Under 100 MB |
 
-Measured on 24 December 2026, on an M4 with about 980 processes, over 20 to 40 seconds each. These include `ps` and `top`:
+Measured on 24 December 2026, on an M4 with about 980 processes, over 20 to 60 seconds each. These include `ps`. The panel and window were measured before history was added, and the History screen hasn't been measured. The first figure is close to the limit and still needs its one-hour run:
 
 | | CPU, share of one core | Memory |
 |---|---|---|
-| Nothing open | 0.40% | 19 MB |
+| Nothing open, recording | 0.41 to 0.48% | 15 MB |
 | Panel open | 1.67% | 29 MB |
 | Window open | 2.29% | 57 to 105 MB |
 
@@ -210,6 +213,8 @@ Each one ends in something you can check.
 | **M4** | Menu bar item, Now panel, Background view, notifications | Usable every day by us |
 | **M5** | History window, actions, settings, first run | All features F1 to F10 are done |
 | **M6** | Beta, tuning, README with screenshots, GitHub release, updates | The release checklist passes |
+
+Left out of what's built so far: choosing how long to keep history, a first-run screen, memory pressure as menu bar text, a severity for incidents, and a button that opens Activity Monitor. None of them is needed for the beta, and the first two may not be needed at all.
 
 ### Scenarios for M3
 

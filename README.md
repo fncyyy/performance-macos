@@ -2,18 +2,45 @@
 
 # Performance
 
-See what your Mac is doing in the background, in plain language.
+Find out why your Mac was slow, and what it's doing in the background, in plain
+language.
 
-Performance is a free, open source menu bar app. Activity Monitor shows you
-hundreds of processes with names like `mds_stores`. Performance groups them into
-the apps they belong to and tells you what the rest are for.
+Performance is a free, open source menu bar app. It notices when your Mac slows
+down and names the app behind it, even if you only look hours later. It also turns
+Activity Monitor's hundreds of processes, with names like `mds_stores`, into a
+short list of apps and what the rest are for.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/history-dark.png">
+  <img src="docs/images/history-light.png" width="800" alt="The History screen. A graph of the past 24 hours marks two slowdowns. The selected one says: Short on memory, today, 2:02 PM to 2:09 PM. Main cause: Safari. Safari grew from 3.1 GB to 7.8 GB.">
+</picture>
+
+## Why was my Mac slow?
+
+Performance records quietly in the background and looks for four things:
+
+| | Noticed when |
+|---|---|
+| **Processor overloaded** | The whole processor is at least 85% busy for 30 seconds |
+| **Busy in the background** | An app you're not using keeps a processor core busy for 5 minutes |
+| **Short on memory** | macOS reports that memory is running low |
+| **Slowed by heat** | macOS slows your Mac to cool it down |
+
+For each one it compares every app with the ten minutes before, and tells you who
+made the difference. If no app stands out, it says so instead of guessing.
+
+- **Look back 30 days.** Drag across the graph to see what was using your Mac at
+  any time, slowdown or not.
+- **One notification per slowdown**, and none when the cause is the app you're
+  using. Each kind can be turned off, and apps that are meant to be busy ignored.
+- **Do something about it.** Quit the app, or copy a short report to send to someone.
+
+## What's running?
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/window-dark.png">
-  <img src="docs/images/window-light.png" width="800" alt="The Performance window. A list of everything running shows swift-build at 42 percent, then Safari, Spotlight index and Screen drawing, each with a short description.">
+  <img src="docs/images/window-light.png" width="800" alt="The Running Now screen. A list of everything running shows swift-build at 42 percent, then Safari, Spotlight index and Screen drawing, each with a short description.">
 </picture>
-
-## What it does
 
 - **One sentence first.** Click the menu bar icon to read "All quiet", "Xcode is
   keeping your Mac busy" or "Memory is running low".
@@ -27,7 +54,7 @@ the apps they belong to and tells you what the rest are for.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/panel-dark.png">
-  <img src="docs/images/panel-light.png" width="340" alt="The menu bar panel, with a processor graph, memory, disk, network and heat, and the five apps using the most.">
+  <img src="docs/images/panel-light.png" width="340" alt="The menu bar panel, with a processor graph, memory, disk, network and heat, the latest slowdowns, and the five apps using the most.">
 </picture>
 
 ## Light on your Mac
@@ -37,7 +64,7 @@ Mac with about 980 processes running, including the system tools it calls:
 
 | | Processor, share of one core | Memory |
 |---|---|---|
-| In the menu bar | 0.4% | 19 MB |
+| In the menu bar, recording | 0.45% | 15 MB |
 | Panel open | 1.7% | 29 MB |
 | Window open | 2.3% | 57–105 MB |
 
@@ -45,7 +72,11 @@ Mac with about 980 processes running, including the system tools it calls:
 
 Performance makes no network requests. It needs no account, admin password or
 special permissions. It reads app and process names but never command arguments,
-window titles or file names. Nothing is saved to disk except your settings.
+window titles or file names.
+
+History stays on your Mac, in `~/Library/Application Support/Performance`, and is
+deleted after 30 days. **Delete All History** in the settings menu removes it
+straight away.
 
 ## Install
 
@@ -77,9 +108,10 @@ again.
 
 ## What's next
 
-The goal is to answer "why was my Mac slow?" after the fact: record quietly in the
-background, notice slowdowns, and name the app that caused them. The
-[spec](docs/SPEC.md) has the plan.
+Trying it on more Macs, tuning when it speaks up, and a ready-made download. If it
+blames the wrong app or bothers you for no reason,
+[open an issue](https://github.com/fncyyy/performance-macos/issues) with the text
+from **Copy Report**. The [spec](docs/SPEC.md) has the plan.
 
 ## Contributing
 
