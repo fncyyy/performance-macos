@@ -178,4 +178,5 @@ struct ProcessSampler {
     }
 }
 
-func uptimeNanoseconds() -> UInt64 { clock_gettime_nsec_np(CLOCK_UPTIME_RAW) }
+/// Time since startup, not counting sleep.
+public func uptimeNanoseconds() -> UInt64 { clock_gettime_nsec_np(CLOCK_UPTIME_RAW) }
