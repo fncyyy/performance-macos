@@ -9,23 +9,23 @@ struct ActivityView: View {
         let rows = rows
         Table(rows, selection: $model.selection, sortOrder: $model.order) {
             TableColumn("Name", value: \.name, comparator: .localizedStandard) { app in NameCell(app: app) }
-                .width(min: 220, ideal: 380)
-            TableColumn("CPU", value: \.cpu) { app in
+                .width(min: 130, ideal: 140)
+            TableColumn("CPU now", value: \.cpu) { app in
                 Number(Headline.percent(app.cpu), isZero: app.cpu < 0.0005)
                     .help(String(format: "%.1f%% in Activity Monitor, which counts each core as 100%%", app.cpu * 100 * cores))
             }
-            .width(min: 74, ideal: 84)
+            .width(min: 66, ideal: 72, max: 110)
             .alignment(.trailing)
-            TableColumn(Format.recorded(model.activity?.recordedSeconds ?? 0), value: \.cpuPastHour) { app in
+            TableColumn("CPU " + Format.recorded(model.activity?.recordedSeconds ?? 0).lowercased(), value: \.cpuPastHour) { app in
                 Number(app.identity == .kernel ? "–" : Headline.percent(app.cpuPastHour), isZero: app.cpuPastHour < 0.0005)
             }
-            .width(min: 84, ideal: 92)
+            .width(min: 100, ideal: 104, max: 130)
             .alignment(.trailing)
-            TableColumn("Memory", value: \.memory) { app in
+            TableColumn("RAM", value: \.memory) { app in
                 Number(Format.memory(app), isZero: app.memory == 0)
                     .help(app.memoryIsEstimate ? "At least this much. An exact figure is on its way" : "")
             }
-            .width(min: 74, ideal: 84)
+            .width(min: 66, ideal: 72, max: 110)
             .alignment(.trailing)
         }
         .overlay {
@@ -52,8 +52,8 @@ struct ActivityView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) { summary(rows) }
         .inspector(isPresented: isShowingDetail) {
             if let selected {
-                AppDetail(app: selected, cores: cores, isDemo: model.isDemo)
-                    .inspectorColumnWidth(min: 250, ideal: 280, max: 360)
+                AppDetail(app: selected, cores: cores, isDemo: model.isDemo) { model.selection = nil }
+                    .inspectorColumnWidth(min: 240, ideal: 250, max: 360)
             }
         }
         .searchable(text: $model.search, prompt: "Name or description")
@@ -86,7 +86,9 @@ struct ActivityView: View {
 
     private func summary(_ rows: [AppUsage]) -> some View {
         HStack {
-            Text(model.headline?.title ?? "")
+            if selected == nil {
+                Label("Click an app for details or to quit it", systemImage: "cursorarrow.click").foregroundStyle(.primary)
+            }
             Spacer()
             let processes = rows.reduce(0) { $0 + $1.members.count }
             Text("\(rows.count) items, \(processes) processes").monospacedDigit()

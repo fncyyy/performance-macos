@@ -7,20 +7,27 @@ struct AppDetail: View {
     let app: AppUsage
     let cores: Double
     let isDemo: Bool
+    let close: () -> Void
 
     var body: some View {
         Form {
             Section {
                 VStack(alignment: .leading, spacing: 8) {
-                    AppIcon(identity: app.identity, size: 40)
+                    HStack(alignment: .top) {
+                        AppIcon(identity: app.identity, size: 40)
+                        Spacer()
+                        Button("Close Details", systemImage: "xmark.circle.fill", action: close)
+                            .labelStyle(.iconOnly).buttonStyle(.plain).font(.title3).foregroundStyle(.secondary)
+                            .help("Close details")
+                    }
                     Text(app.name).font(.title3.weight(.semibold)).textSelection(.enabled)
                     Text(description).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
             Section {
-                LabeledContent("CPU", value: Headline.percent(app.cpu))
-                if app.memory > 0 { LabeledContent("Memory", value: Format.memory(app)) }
+                LabeledContent("CPU now", value: Headline.percent(app.cpu)).help("Share of the whole CPU")
+                if app.memory > 0 { LabeledContent("RAM", value: Format.memory(app)) }
                 if let started = app.started {
                     LabeledContent("Running since", value: started.formatted(date: started.isToday ? .omitted : .abbreviated, time: .shortened))
                 }
@@ -41,7 +48,7 @@ struct AppDetail: View {
                 }
             }
             if !app.members.isEmpty {
-                Section(app.members.count == 1 ? "1 process" : "\(app.members.count) processes") {
+                Section(app.members.count == 1 ? "1 process" : "\(app.members.count) processes, by CPU use") {
                     ForEach(app.members.prefix(40)) { member in
                         LabeledContent {
                             Text(Headline.percent(member.cores / cores)).monospacedDigit()

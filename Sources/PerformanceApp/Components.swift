@@ -1,3 +1,4 @@
+import PerformanceCore
 import SwiftUI
 
 /// How much attention a number deserves. The accent color means normal, so any other color stands out.
@@ -87,5 +88,12 @@ struct BarGauge: View {
         }
         .frame(height: 4)
         .accessibilityHidden(true)
+    }
+}
+
+extension [SystemReading] {
+    /// Points for a graph. Readings without the value are left out.
+    func points(_ value: (SystemReading) -> Double?) -> [LineGraph.Point] {
+        compactMap { reading in value(reading).map { LineGraph.Point(date: reading.date, value: $0) } }
     }
 }

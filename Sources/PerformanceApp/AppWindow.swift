@@ -11,19 +11,23 @@ final class AppWindow: NSObject, NSWindowDelegate {
     private let name: String
     private let size: NSSize
     private let minimum: NSSize?
+    private let showsTitle: Bool
     private let content: () -> AnyView
     /// Called when it appears, and when it's closed, minimised or fully covered.
     private let visibilityChanged: (Bool) -> Void
     private var window: NSWindow?
 
-    /// - Parameter minimum: nil for a window that can't be resized.
+    /// - Parameters:
+    ///   - minimum: nil for a window that can't be resized.
+    ///   - showsTitle: false leaves the room to the toolbar.
     init(
-        _ name: String, size: NSSize, minimum: NSSize? = nil, visibilityChanged: @escaping (Bool) -> Void = { _ in },
+        _ name: String, size: NSSize, minimum: NSSize? = nil, showsTitle: Bool = true, visibilityChanged: @escaping (Bool) -> Void = { _ in },
         content: @escaping () -> some View
     ) {
         self.name = name
         self.size = size
         self.minimum = minimum
+        self.showsTitle = showsTitle
         self.visibilityChanged = visibilityChanged
         self.content = { AnyView(content()) }
     }
@@ -34,6 +38,7 @@ final class AppWindow: NSObject, NSWindowDelegate {
             if minimum != nil { style.insert(.resizable) }
             let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: style, backing: .buffered, defer: false)
             window.title = name
+            window.titleVisibility = showsTitle ? .visible : .hidden
             window.toolbarStyle = .unified
             window.isReleasedWhenClosed = false
             window.delegate = self

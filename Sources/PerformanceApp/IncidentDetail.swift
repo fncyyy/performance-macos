@@ -88,7 +88,7 @@ private struct Evidence: View {
         let largest = shares.flatMap { [$0.before ?? 0, $0.during] }.max() ?? 0
         Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 8) {
             GridRow {
-                Text(incident.kind == .memory ? "Memory" : "CPU").gridCellColumns(2)
+                Text(incident.kind == .memory ? "RAM" : "CPU").gridCellColumns(2)
                 key("Before", .secondary)
                 key("During", .brand)
             }

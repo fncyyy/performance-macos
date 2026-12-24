@@ -9,7 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: StatusItemController?
     private var notifier: Notifier?
     private lazy var mainWindow = AppWindow(
-        "Performance", size: NSSize(width: 960, height: 640), minimum: NSSize(width: 720, height: 420),
+        "Performance", size: NSSize(width: 960, height: 640), minimum: NSSize(width: 720, height: 420), showsTitle: false,
         visibilityChanged: { [model] in model.isWindowVisible = $0 }
     ) { [model] in MainView(model: model) }
     private lazy var settingsWindow = AppWindow("Settings", size: NSSize(width: 680, height: 480)) { [model] in SettingsView(model: model) }
@@ -55,7 +55,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// The user may have changed this in System Settings.
-    func applicationDidBecomeActive(_ notification: Notification) { checkNotifications() }
+    func applicationDidBecomeActive(_ notification: Notification) {
+        checkNotifications()
+        model.preferences.refreshOpensAtLogin()
+    }
 
     private func checkNotifications() {
         Task { model.preferences.notificationsAreBlocked = await notifier?.isBlocked() ?? false }

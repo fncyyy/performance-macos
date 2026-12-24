@@ -18,7 +18,8 @@ final class Preferences {
     var menuBarItems: Set<MenuBarItem> { didSet { save(menuBarItems.map(\.rawValue).sorted(), "menuBarItems") } }
     var memoryFormat: MemoryFormat { didSet { save(memoryFormat.rawValue, "memoryFormat") } }
     var temperatureUnit: TemperatureUnit { didSet { save(temperatureUnit.rawValue, "temperatureUnit") } }
-    /// Seconds between updates of the live numbers: 1, 2, 3 or 5.
+    static let updateIntervals = [1.0, 2, 3, 5]
+    /// Seconds between updates of the live numbers, one of `updateIntervals`.
     var updateInterval: Double { didSet { save(updateInterval, "updateInterval") } }
     /// Kinds of slowdown to send notifications about.
     var notifiedKinds: Set<Incident.Kind> {
@@ -42,7 +43,7 @@ final class Preferences {
         temperatureUnit = defaults?.string(forKey: "temperatureUnit").flatMap(TemperatureUnit.init)
             ?? (defaults != nil && Locale.current.measurementSystem == .us ? .fahrenheit : .celsius)
         let interval = defaults?.double(forKey: "updateInterval") ?? 0
-        updateInterval = interval >= 1 ? interval : 2
+        updateInterval = Self.updateIntervals.contains(interval) ? interval : 2
         let muted = Set(defaults?.stringArray(forKey: "mutedKinds") ?? [])
         notifiedKinds = Set(Incident.Kind.allCases.filter { !muted.contains($0.rawValue) })
         ignoredApps = defaults?.dictionary(forKey: "ignoredApps") as? [String: String] ?? [:]
@@ -51,7 +52,11 @@ final class Preferences {
 
     func setIgnored(_ id: String, name: String, _ isIgnored: Bool) { ignoredApps[id] = isIgnored ? name : nil }
 
+    /// The user can also change this in System Settings.
+    func refreshOpensAtLogin() { opensAtLogin = SMAppService.mainApp.status == .enabled }
+
     func setOpensAtLogin(_ wanted: Bool) {
+        guard defaults != nil else { return }
         do {
             if wanted { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
         } catch {

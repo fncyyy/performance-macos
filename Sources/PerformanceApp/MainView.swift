@@ -20,6 +20,12 @@ struct MainView: View {
                     ForEach(Screen.allCases, id: \.self) { Text($0.rawValue) }
                 }
                 .pickerStyle(.segmented).labelsHidden().fixedSize()
+                .help("Overview: live readings. Apps: everything running. History: past slowdowns")
+            }
+            // Next to the picker, so it stays put when a screen adds a search field or a side panel.
+            ToolbarItem(placement: .navigation) {
+                Button("Settings", systemImage: "gearshape") { model.showSettings() }
+                    .help("Choose what the menu bar shows, units, notifications and more")
             }
         }
     }

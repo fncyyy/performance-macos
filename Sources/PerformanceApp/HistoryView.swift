@@ -416,7 +416,7 @@ private struct TopApps: View {
             GridRow {
                 Text("Name")
                 Text("CPU").gridColumnAlignment(.trailing).help("Average over the whole period")
-                Text("Most memory").gridColumnAlignment(.trailing).help("The most it used at any time in the period")
+                Text("Most RAM").gridColumnAlignment(.trailing).help("The most it used at any time in the period")
             }
             .font(.callout).foregroundStyle(.secondary)
             Divider()

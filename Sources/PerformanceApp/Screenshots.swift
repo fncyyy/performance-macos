@@ -12,16 +12,17 @@ enum Screenshots {
             let now = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 24, hour: 16, minute: 20)) ?? Date()
             let model = AppModel(isDemo: true, demoDate: now)
             let panel = PanelView(model: model)
-            save(panel.background(Color(nsColor: .windowBackgroundColor)), titled: false, size: nil, appearance,
-                 folder.appendingPathComponent("panel-\(suffix).png"))
+                .background(Color(nsColor: .windowBackgroundColor))
+            for metric in [Metric.cpu, .memory, .power] {
+                model.metric = metric
+                save(panel, titled: false, size: nil, appearance, folder.appendingPathComponent("panel-\(metric)-\(suffix).png"))
+            }
 
             let size = NSSize(width: 1000, height: 660)
             save(MainView(model: model), titled: true, size: size, appearance, folder.appendingPathComponent("overview-\(suffix).png"))
+            model.settingsPane = .menuBar
             save(SettingsView(model: model), titled: true, size: NSSize(width: 680, height: 480), appearance,
                  folder.appendingPathComponent("settings-\(suffix).png"))
-            save(WelcomeView(model: model), titled: true, size: NSSize(width: 460, height: 520), appearance,
-                 folder.appendingPathComponent("welcome-\(suffix).png"))
-
             model.screen = .apps
             model.selection = "swift"
             save(MainView(model: model), titled: true, size: size, appearance, folder.appendingPathComponent("apps-\(suffix).png"))

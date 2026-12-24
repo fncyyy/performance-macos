@@ -16,10 +16,8 @@ enum Format {
 
     /// "71%" or "11.4/16.0 GB", as the user prefers.
     static func memoryUse(_ system: SystemReading, _ format: Preferences.MemoryFormat) -> String {
-        switch format {
-        case .percent: percent(system.memoryUse)
-        case .gigabytes: String(format: "%.1f/%.1f GB", Double(system.memoryUsed) / 1_073_741_824, Double(system.memoryTotal) / 1_073_741_824)
-        }
+        let text = PanelText.gigabytes(system)
+        return format == .percent ? percent(system.memoryUse) : "\(text.used)/\(text.total) GB"
     }
 
     /// Whole percent, for numbers that change all the time. "–" if unknown.
@@ -37,7 +35,8 @@ enum Format {
         case ..<1000: "0 KB/s"
         case ..<1_000_000: String(format: "%.0f KB/s", bytesPerSecond / 1000)
         case ..<100_000_000: String(format: "%.1f MB/s", bytesPerSecond / 1_000_000)
-        default: String(format: "%.0f MB/s", bytesPerSecond / 1_000_000)
+        case ..<1_000_000_000: String(format: "%.0f MB/s", bytesPerSecond / 1_000_000)
+        default: String(format: "%.1f GB/s", bytesPerSecond / 1_000_000_000)
         }
     }
 

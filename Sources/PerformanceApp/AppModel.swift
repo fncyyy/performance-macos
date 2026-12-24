@@ -110,8 +110,14 @@ final class AppModel {
     private func startLive() {
         liveLoop?.cancel()
         liveLoop = Task { [weak self, monitor] in
+            if self?.live.isEmpty == true {
+                // Rates need two readings, so the first one is only a starting point.
+                _ = await monitor.live()
+                try? await Task.sleep(for: .milliseconds(500))
+            }
             while !Task.isCancelled {
-                let reading = await monitor.live()
+                guard let isWatched = self?.showsTemperatures else { return }
+                let reading = await monitor.live(isWatched: isWatched)
                 guard let self, !Task.isCancelled else { return }
                 live.removeAll { reading.date.timeIntervalSince($0.date) > Self.liveSeconds + 10 }
                 live.append(reading)
@@ -119,6 +125,10 @@ final class AppModel {
                 try? await Task.sleep(for: .seconds(seconds), tolerance: .seconds(seconds / 10))
             }
         }
+    }
+
+    private var showsTemperatures: Bool {
+        isPanelOpen || isWindowVisible || !preferences.menuBarItems.isDisjoint(with: [.cpuTemperature, .gpuTemperature])
     }
 
     private var interval: Double {
