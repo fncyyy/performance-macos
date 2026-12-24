@@ -70,6 +70,8 @@ These thresholds are starting points, to be tuned in milestone 3.
 | **Short on memory** | macOS reports memory pressure "warning" for 30 s or "critical" for 5 s | "Normal" for 60 s |
 | **Slowed by heat** | macOS reports thermal state "serious" or "critical" for 30 s | "Fair" or better for 60 s |
 
+- An app counts as in front if it is the frontmost app, or a command running inside it. Screen drawing and the kernel are never reported as runaway apps, because they work on behalf of others.
+- If the frontmost app is the main cause, the incident is recorded without a notification. Someone exporting a video knows why the Mac is busy.
 - Two incidents of the same type less than 2 minutes apart are merged.
 - If a runaway app also overloads the CPU, the user sees one incident, not two.
 - Nothing is detected during the first 2 minutes after login or 1 minute after waking.
@@ -78,7 +80,9 @@ These thresholds are starting points, to be tuned in milestone 3.
 
 ### Finding the cause
 
-For each app, compare its use during the incident with its use in the 10 minutes before. An app's share is its part of the total increase. If an incident starts within those 10 minutes of recording beginning, use absolute use instead of the increase.
+For each app, compare its use during the incident with its use in the 10 minutes before. An app's share is its part of the total increase. Use absolute use instead of the increase when there is less than 1 minute to compare with, for heat (which builds up slowly), and for memory that crept up by less than 10% of the Mac's total.
+
+An app that was already busy still counts. If one app has at least half of the total use but another has the largest increase, both are named.
 
 | Result | Wording |
 |---|---|
@@ -138,10 +142,9 @@ What gets saved, planned for M2:
 
 | Data | Every | Kept |
 |---|---|---|
-| Full detail | 5 s | Last 10 min, in memory |
-| System totals | 10 s | 7 days |
-| System totals and the top 15 apps | 1 min | 30 days |
-| Full detail around each incident | On each incident | 30 days |
+| Full detail | 5 s or faster | Last 10 min, in memory |
+| System averages, plus the top 10 apps by processor and by memory | 1 min | 30 days |
+| Incidents with their cause and evidence | On each incident | 30 days |
 
 Storage is a local SQLite file. A test with made-up data came to 7.4 MB for 7 days without incident detail, so 30 days should take roughly 25 MB. The hard cap is 100 MB, with the oldest data deleted first.
 

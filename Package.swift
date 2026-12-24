@@ -17,9 +17,16 @@ let package = Package(
             dependencies: ["PerformanceCore"],
             linkerSettings: [.linkedFramework("IOKit")]
         ),
-        .executableTarget(name: "PerformanceApp", dependencies: ["PerformanceCore", "PerformanceSystem"]),
+        // Saves history to a local SQLite file and runs incident detection.
+        .target(
+            name: "PerformanceHistory",
+            dependencies: ["PerformanceCore"],
+            linkerSettings: [.linkedLibrary("sqlite3")]
+        ),
+        .executableTarget(name: "PerformanceApp", dependencies: ["PerformanceCore", "PerformanceSystem", "PerformanceHistory"]),
         .executableTarget(name: "performance-probe", dependencies: ["PerformanceCore", "PerformanceSystem"]),
         .testTarget(name: "PerformanceCoreTests", dependencies: ["PerformanceCore"]),
+        .testTarget(name: "PerformanceHistoryTests", dependencies: ["PerformanceHistory"]),
         .testTarget(name: "PerformanceSystemTests", dependencies: ["PerformanceSystem"]),
     ]
 )

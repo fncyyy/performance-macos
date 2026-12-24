@@ -1,8 +1,8 @@
 import Foundation
 
 /// What a person would call the thing that is running.
-public struct AppIdentity: Hashable, Sendable, Identifiable {
-    public enum Kind: String, Sendable, CaseIterable {
+public struct AppIdentity: Hashable, Codable, Sendable, Identifiable {
+    public enum Kind: String, Codable, Sendable, CaseIterable {
         /// A normal app, including all its helpers.
         case app
         /// Something started from a terminal or by a developer tool.
