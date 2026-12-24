@@ -14,6 +14,24 @@ enum Format {
         (app.memoryIsEstimate ? "~" : "") + memory(app.memory)
     }
 
+    /// "71%" or "11.4/16.0 GB", as the user prefers.
+    static func memoryUse(_ system: SystemReading, _ format: Preferences.MemoryFormat) -> String {
+        switch format {
+        case .percent: percent(system.memoryUse)
+        case .gigabytes: String(format: "%.1f/%.1f GB", Double(system.memoryUsed) / 1_073_741_824, Double(system.memoryTotal) / 1_073_741_824)
+        }
+    }
+
+    /// Whole percent, for numbers that change all the time. "–" if unknown.
+    static func percent(_ share: Double?) -> String { share.map { "\(Int(($0 * 100).rounded()))%" } ?? "–" }
+
+    static func watts(_ watts: Double?) -> String { watts.map { String(format: $0 < 99.95 ? "%.1f W" : "%.0f W", $0) } ?? "–" }
+
+    static func temperature(_ celsius: Double?, _ unit: Preferences.TemperatureUnit) -> String {
+        guard let celsius else { return "–" }
+        return unit == .celsius ? "\(Int(celsius.rounded()))°C" : "\(Int((celsius * 1.8 + 32).rounded()))°F"
+    }
+
     static func rate(_ bytesPerSecond: Double) -> String {
         switch bytesPerSecond {
         case ..<1000: "0 KB/s"
@@ -36,6 +54,16 @@ extension Color {
             ? NSColor(srgbRed: 0.18, green: 0.74, blue: 0.85, alpha: 1)
             : NSColor(srgbRed: 0.03, green: 0.50, blue: 0.62, alpha: 1)
     })
+}
+
+extension SystemReading {
+    /// Share of memory in use, 0 to 1.
+    var memoryUse: Double { memoryTotal > 0 ? Double(memoryUsed) / Double(memoryTotal) : 0 }
+    var cpuLevel: Level { cpu >= 0.85 ? .high : .normal }
+    /// Full memory is fine. What matters is whether macOS is struggling with it.
+    var memoryLevel: Level { pressure == .critical ? .critical : pressure == .warning ? .high : .normal }
+    /// Apple silicon is made to run hot, so this goes by whether macOS is slowing down.
+    var heatLevel: Level { thermal == .critical ? .critical : thermal == .serious ? .high : .normal }
 }
 
 extension Headline.Tone {
@@ -92,38 +120,5 @@ struct AppIcon: View {
         let image = NSWorkspace.shared.icon(forFile: path)
         cache[path] = image
         return image
-    }
-}
-
-/// Processor use over the last two minutes.
-struct HistoryGraph: View {
-    let history: [AppModel.Point]
-    let color: Color
-
-    var body: some View {
-        GeometryReader { area in
-            let points = points(in: area.size)
-            if points.count > 1, let first = points.first, let last = points.last {
-                Path { path in
-                    path.move(to: CGPoint(x: first.x, y: area.size.height))
-                    points.forEach { path.addLine(to: $0) }
-                    path.addLine(to: CGPoint(x: last.x, y: area.size.height))
-                }
-                .fill(LinearGradient(colors: [color.opacity(0.28), color.opacity(0.04)], startPoint: .top, endPoint: .bottom))
-                Path { $0.addLines(points) }
-                    .stroke(color, style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
-            }
-        }
-        .clipped()
-        .accessibilityHidden(true)
-    }
-
-    private func points(in size: CGSize) -> [CGPoint] {
-        guard let end = history.last?.date else { return [] }
-        return history.map { point in
-            let age = end.timeIntervalSince(point.date) / AppModel.historySeconds
-            // Half the line's width stays inside at both 0% and 100%.
-            return CGPoint(x: size.width * (1 - age), y: 0.75 + (size.height - 1.5) * (1 - min(1, max(0, point.value))))
-        }
     }
 }

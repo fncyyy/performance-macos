@@ -18,7 +18,7 @@ import Testing
 
     @Test func titles() {
         #expect(Incident.Kind.allCases.map { incident(.unclear, kind: $0).title } == [
-            "Processor overloaded", "Busy in the background", "Short on memory", "Slowed by heat",
+            "CPU overloaded", "Busy in the background", "Short on memory", "Slowed by heat",
         ])
     }
 
@@ -43,13 +43,13 @@ import Testing
     }
 
     @Test func processorEvidence() {
-        #expect(incident(.main, 1, [share("Xcode", 0.04, 0.62)]).evidenceText == "Xcode went from 4% to 62% of the processor.")
-        #expect(incident(.main, 1, [share("Xcode", 0, 0.62)]).evidenceText == "Xcode went from under 1% to 62% of the processor.")
-        #expect(incident(.main, 1, [share("Xcode", nil, 0.62)]).evidenceText == "Xcode used 62% of the processor on average.")
-        #expect(incident(.main, 1, [share("Xcode", nil, 0.62)], ongoing: true).evidenceText == "Xcode is using 62% of the processor on average.")
-        #expect(incident(.main, 1, [share("Xcode", 0.1, 0.62)], kind: .heat).evidenceText == "Xcode used 62% of the processor on average.")
+        #expect(incident(.main, 1, [share("Xcode", 0.04, 0.62)]).evidenceText == "Xcode went from 4% to 62% of the CPU.")
+        #expect(incident(.main, 1, [share("Xcode", 0, 0.62)]).evidenceText == "Xcode went from under 1% to 62% of the CPU.")
+        #expect(incident(.main, 1, [share("Xcode", nil, 0.62)]).evidenceText == "Xcode used 62% of the CPU on average.")
+        #expect(incident(.main, 1, [share("Xcode", nil, 0.62)], ongoing: true).evidenceText == "Xcode is using 62% of the CPU on average.")
+        #expect(incident(.main, 1, [share("Xcode", 0.1, 0.62)], kind: .heat).evidenceText == "Xcode used 62% of the CPU on average.")
         #expect(incident(.several, 2, [share("HandBrake", 0.55, 0.54), share("Xcode", 0, 0.35), share("Mail", 0, 0.01)]).evidenceText
-            == "HandBrake was already using 55% of the processor. Xcode went from under 1% to 35% of the processor.")
+            == "HandBrake was already using 55% of the CPU. Xcode went from under 1% to 35% of the CPU.")
         #expect(incident(.unclear, 0, [share("Xcode", 0, 0.1)]).evidenceText == nil)
         #expect(incident(.system).evidenceText == nil)
     }

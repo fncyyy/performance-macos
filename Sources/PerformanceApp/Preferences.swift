@@ -1,0 +1,67 @@
+import AppKit
+import Observation
+import PerformanceCore
+import ServiceManagement
+
+/// Everything the user can choose. Saved as soon as it changes.
+@MainActor @Observable
+final class Preferences {
+    /// What can be shown in the menu bar, in the order it appears there.
+    enum MenuBarItem: String, CaseIterable, Identifiable {
+        case cpu, gpu, memory, power, cpuTemperature, gpuTemperature, network, battery
+        var id: Self { self }
+    }
+
+    enum MemoryFormat: String, CaseIterable { case percent, gigabytes }
+    enum TemperatureUnit: String, CaseIterable { case celsius, fahrenheit }
+
+    var menuBarItems: Set<MenuBarItem> { didSet { save(menuBarItems.map(\.rawValue).sorted(), "menuBarItems") } }
+    var memoryFormat: MemoryFormat { didSet { save(memoryFormat.rawValue, "memoryFormat") } }
+    var temperatureUnit: TemperatureUnit { didSet { save(temperatureUnit.rawValue, "temperatureUnit") } }
+    /// Seconds between updates of the live numbers: 1, 2, 3 or 5.
+    var updateInterval: Double { didSet { save(updateInterval, "updateInterval") } }
+    /// Kinds of slowdown to send notifications about.
+    var notifiedKinds: Set<Incident.Kind> {
+        didSet { save(Set(Incident.Kind.allCases).subtracting(notifiedKinds).map(\.rawValue).sorted(), "mutedKinds") }
+    }
+    /// Names of apps that may be busy in the background, by their ids.
+    private(set) var ignoredApps: [String: String] { didSet { save(ignoredApps, "ignoredApps") } }
+    var hasSeenWelcome: Bool { didSet { save(hasSeenWelcome, "hasSeenWelcome") } }
+
+    /// Turned off in System Settings, so `notifiedKinds` has no effect.
+    var notificationsAreBlocked = false
+    private(set) var opensAtLogin = SMAppService.mainApp.status == .enabled
+
+    /// Nil for demos, which start with the defaults and save nothing.
+    @ObservationIgnored private let defaults: UserDefaults?
+
+    init(defaults: UserDefaults?) {
+        self.defaults = defaults
+        menuBarItems = defaults?.stringArray(forKey: "menuBarItems").map { Set($0.compactMap(MenuBarItem.init)) } ?? [.cpu, .memory, .power]
+        memoryFormat = defaults?.string(forKey: "memoryFormat").flatMap(MemoryFormat.init) ?? .percent
+        temperatureUnit = defaults?.string(forKey: "temperatureUnit").flatMap(TemperatureUnit.init)
+            ?? (defaults != nil && Locale.current.measurementSystem == .us ? .fahrenheit : .celsius)
+        let interval = defaults?.double(forKey: "updateInterval") ?? 0
+        updateInterval = interval >= 1 ? interval : 2
+        let muted = Set(defaults?.stringArray(forKey: "mutedKinds") ?? [])
+        notifiedKinds = Set(Incident.Kind.allCases.filter { !muted.contains($0.rawValue) })
+        ignoredApps = defaults?.dictionary(forKey: "ignoredApps") as? [String: String] ?? [:]
+        hasSeenWelcome = defaults?.bool(forKey: "hasSeenWelcome") ?? true
+    }
+
+    func setIgnored(_ id: String, name: String, _ isIgnored: Bool) { ignoredApps[id] = isIgnored ? name : nil }
+
+    func setOpensAtLogin(_ wanted: Bool) {
+        do {
+            if wanted { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+        } catch {
+            NSAlert(error: error).runModal()
+        }
+        let status = SMAppService.mainApp.status
+        opensAtLogin = status == .enabled
+        // macOS can require the user to allow it first.
+        if wanted, status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
+    }
+
+    private func save(_ value: Any, _ key: String) { defaults?.set(value, forKey: key) }
+}

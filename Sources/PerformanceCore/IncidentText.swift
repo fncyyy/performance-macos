@@ -4,7 +4,7 @@ import Foundation
 extension Incident {
     public var title: String {
         switch kind {
-        case .processor: "Processor overloaded"
+        case .processor: "CPU overloaded"
         case .background: "Busy in the background"
         case .memory: "Short on memory"
         case .heat: "Slowed by heat"
@@ -59,10 +59,10 @@ extension Incident {
         let during = Self.percent(share.during)
         // Heat builds up slowly, so what came just before isn't a useful comparison.
         guard kind != .heat, let before = share.before else {
-            return "\(name) \(isOngoing ? "is using" : "used") \(during) of the processor on average."
+            return "\(name) \(isOngoing ? "is using" : "used") \(during) of the CPU on average."
         }
-        if share.during < before * 1.25 { return "\(name) was already using \(Self.percent(before)) of the processor." }
-        return "\(name) went from \(Self.percent(before)) to \(during) of the processor."
+        if share.during < before * 1.25 { return "\(name) was already using \(Self.percent(before)) of the CPU." }
+        return "\(name) went from \(Self.percent(before)) to \(during) of the CPU."
     }
 
     /// Plain text for the clipboard: title, when, how long, cause, evidence lines.
@@ -79,7 +79,7 @@ extension Incident {
         lines.append(causeText)
         if let evidenceText { lines.append(evidenceText) }
         if !cause.apps.isEmpty {
-            lines += ["", kind == .memory ? "Memory used by app:" : "Processor use by app:"]
+            lines += ["", kind == .memory ? "Memory used by app:" : "CPU use by app:"]
             lines += cause.apps.map { share in
                 let format = kind == .memory ? Self.memory : Self.percent
                 let before = share.before.map { "\(format($0)) before, " } ?? ""

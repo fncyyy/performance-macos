@@ -70,7 +70,7 @@ struct HistoryView: View {
 
 // MARK: - Graph
 
-/// Processor use over the range, with incidents marked.
+/// CPU use over the range, with incidents marked.
 private struct Timeline: View {
     let model: HistoryModel
 
@@ -82,12 +82,12 @@ private struct Timeline: View {
         // so dragging doesn't lay out the whole line again.
         Chart(model.samples) { sample in
             AreaMark(
-                x: .value("Time", sample.date), y: .value("Processor", sample.cpu),
+                x: .value("Time", sample.date), y: .value("CPU", sample.cpu),
                 series: .value("Part", sample.part), stacking: .unstacked
             )
             .foregroundStyle(Color.brand.opacity(0.16))
             LineMark(
-                x: .value("Time", sample.date), y: .value("Processor", sample.cpu), series: .value("Part", sample.part)
+                x: .value("Time", sample.date), y: .value("CPU", sample.cpu), series: .value("Part", sample.part)
             )
             .foregroundStyle(Color.brand)
             .lineStyle(StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
@@ -140,7 +140,7 @@ private struct Timeline: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Processor use, past \(model.loadedRange.rawValue.lowercased())")
+        .accessibilityLabel("CPU use, past \(model.loadedRange.rawValue.lowercased())")
         .accessibilityValue(summary)
     }
 
@@ -415,7 +415,7 @@ private struct TopApps: View {
         Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 8) {
             GridRow {
                 Text("Name")
-                Text("Processor").gridColumnAlignment(.trailing).help("Average over the whole period")
+                Text("CPU").gridColumnAlignment(.trailing).help("Average over the whole period")
                 Text("Most memory").gridColumnAlignment(.trailing).help("The most it used at any time in the period")
             }
             .font(.callout).foregroundStyle(.secondary)

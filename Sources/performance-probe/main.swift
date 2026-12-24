@@ -25,7 +25,7 @@ try await Task.sleep(for: .seconds(max(1, seconds)))
 let activity = await monitor.sample()
 
 let system = activity.system
-print("Processor \(Headline.percent(system.cpu))  memory \(system.memoryUsed >> 20) of \(system.memoryTotal >> 20) MB  pressure \(system.pressure)  heat \(system.thermal)")
+print("CPU \(Headline.percent(system.cpu))  memory \(system.memoryUsed >> 20) of \(system.memoryTotal >> 20) MB  pressure \(system.pressure)  heat \(system.thermal)")
 
 if arguments.contains("--processes") {
     // Same units as `top`: 100 is one full core.

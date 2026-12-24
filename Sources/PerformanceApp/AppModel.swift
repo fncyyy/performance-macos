@@ -3,7 +3,6 @@ import Observation
 import PerformanceCore
 import PerformanceHistory
 import PerformanceSystem
-import ServiceManagement
 
 /// Everything the interface shows, including view state such as the current search.
 ///
@@ -11,19 +10,21 @@ import ServiceManagement
 /// ships with Xcode, and this project should build with just the Command Line Tools.
 @MainActor @Observable
 final class AppModel {
-    struct Point {
-        var date: Date
-        var value: Double
-    }
+    /// How far back the live graphs go.
+    static let liveSeconds = 120.0
 
-    static let historySeconds = 120.0
-
+    /// Everything running, refreshed every few seconds.
     private(set) var activity: Activity?
-    /// Processor use, newest last.
-    private(set) var history: [Point] = []
+    /// Totals and sensors over the past two minutes, newest last.
+    private(set) var live: [SystemReading] = []
+    /// The latest totals and sensors.
+    var now: SystemReading? { live.last }
+    let preferences: Preferences
+    /// Opens windows and so on. Set by the app delegate.
+    @ObservationIgnored var commands = AppCommands()
 
     // The panel
-    var ranking = Ranking.processor
+    var metric = Metric.cpu
     var hoveredRow: String?
 
     // Slowdowns
@@ -37,7 +38,7 @@ final class AppModel {
     private(set) var historyProblem: String?
 
     // The window
-    var screen = Screen.running { didSet { if screen != oldValue { refreshHistory() } } }
+    var screen = Screen.overview { didSet { if screen != oldValue { refreshHistory() } } }
     /// What the History screen shows.
     let past: HistoryModel
     var selection: AppUsage.ID?
@@ -45,21 +46,7 @@ final class AppModel {
     var search = ""
     var order = [KeyPathComparator(\AppUsage.cpu, order: .reverse)]
 
-    // Settings
-    private(set) var opensAtLogin = SMAppService.mainApp.status == .enabled
-    var showsPercentInMenuBar = UserDefaults.standard.bool(forKey: "showsPercentInMenuBar") {
-        didSet { UserDefaults.standard.set(showsPercentInMenuBar, forKey: "showsPercentInMenuBar") }
-    }
-    /// Kinds of slowdown the user doesn't want notifications about.
-    var mutedKinds = Set(UserDefaults.standard.stringArray(forKey: "mutedKinds") ?? []) {
-        didSet { UserDefaults.standard.set(mutedKinds.sorted(), forKey: "mutedKinds") }
-    }
-    /// Turned off in System Settings, so the choices above have no effect.
-    var notificationsAreBlocked = false
-    /// Names of apps that may be busy in the background, by their ids.
-    private(set) var ignoredApps = UserDefaults.standard.dictionary(forKey: "ignoredApps") as? [String: String] ?? [:] {
-        didSet { UserDefaults.standard.set(ignoredApps, forKey: "ignoredApps") }
-    }
+    var settingsPane = SettingsPane.general
 
     let isDemo: Bool
     /// What is on screen decides how often to look.
@@ -67,22 +54,22 @@ final class AppModel {
     @ObservationIgnored var isWindowVisible = false { didSet { visibilityChanged(from: oldValue, to: isWindowVisible) } }
     @ObservationIgnored private var hasBaseline = false
     @ObservationIgnored private var loop: Task<Void, Never>?
+    @ObservationIgnored private var liveLoop: Task<Void, Never>?
     @ObservationIgnored private var lastMemoryRefresh: ContinuousClock.Instant?
     @ObservationIgnored private var lastHistoryRefresh: ContinuousClock.Instant?
     @ObservationIgnored private let monitor = ActivityMonitor()
     @ObservationIgnored private let recorder: Recorder
-    /// Called with slowdowns worth a notification.
-    @ObservationIgnored var notify: (Incident) -> Void = { _ in }
 
     init(isDemo: Bool = false, historyURL: URL = Recorder.defaultURL, demoDate: Date = Date()) {
         self.isDemo = isDemo
+        preferences = Preferences(defaults: isDemo ? nil : .standard)
         recorder = Recorder(url: isDemo ? nil : historyURL)
         if isDemo {
             let history = DemoHistory(now: demoDate)
             past = HistoryModel(source: history, now: { demoDate })
             recentIncidents = history.recorded(since: demoDate.addingTimeInterval(-86_400))
             activity = DemoData.activity
-            self.history = DemoData.history
+            live = DemoData.live
         } else {
             past = HistoryModel(source: recorder)
         }
@@ -95,6 +82,7 @@ final class AppModel {
 
     func start() {
         guard !isDemo else { return }
+        startLive()
         loop?.cancel()
         loop = Task { [weak self, monitor] in
             if self?.hasBaseline == false {
@@ -118,6 +106,21 @@ final class AppModel {
         }
     }
 
+    /// Totals and sensors have their own pace, because they're far cheaper to read than every process.
+    private func startLive() {
+        liveLoop?.cancel()
+        liveLoop = Task { [weak self, monitor] in
+            while !Task.isCancelled {
+                let reading = await monitor.live()
+                guard let self, !Task.isCancelled else { return }
+                live.removeAll { reading.date.timeIntervalSince($0.date) > Self.liveSeconds + 10 }
+                live.append(reading)
+                let seconds = ProcessInfo.processInfo.isLowPowerModeEnabled ? 5 : preferences.updateInterval
+                try? await Task.sleep(for: .seconds(seconds), tolerance: .seconds(seconds / 10))
+            }
+        }
+    }
+
     private var interval: Double {
         if ProcessInfo.processInfo.isLowPowerModeEnabled { return 5 }
         return isPanelOpen ? 2 : isWindowVisible ? 3 : 5
@@ -134,26 +137,12 @@ final class AppModel {
     /// Saves what's unfinished, before quitting.
     func stop() async {
         loop?.cancel()
+        liveLoop?.cancel()
         if !isDemo { await recorder.finish() }
-    }
-
-    func setOpensAtLogin(_ wanted: Bool) {
-        do {
-            if wanted { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
-        } catch {
-            NSAlert(error: error).runModal()
-        }
-        let status = SMAppService.mainApp.status
-        opensAtLogin = status == .enabled
-        // macOS can require the user to allow it first.
-        if wanted, status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
     }
 
     private func show(_ activity: Activity) {
         self.activity = activity
-        let now = activity.system.date
-        history.removeAll { now.timeIntervalSince($0.date) > Self.historySeconds + 10 }
-        history.append(Point(date: now, value: activity.system.cpu))
         refreshMemoryIfNeeded()
     }
 
@@ -173,7 +162,7 @@ final class AppModel {
     private func record(_ activity: Activity) async {
         let changes = await recorder.record(
             activity, uptime: uptimeNanoseconds(), frontmostPID: NSWorkspace.shared.frontmostApplication?.processIdentifier,
-            ignoredApps: Set(ignoredApps.keys)
+            ignoredApps: Set(preferences.ignoredApps.keys)
         )
         let isDue = lastHistoryRefresh.map { ContinuousClock.now - $0 >= .seconds(60) } ?? true
         guard !changes.isEmpty || isDue else { return }
@@ -181,7 +170,7 @@ final class AppModel {
         refreshHistory()
         for case .started(let incident, causedByFrontmost: false) in changes {
             if !isPanelOpen { unseenIncidents.insert(incident.id.uuidString) }
-            if !mutedKinds.contains(incident.kind.rawValue) { notify(incident) }
+            if preferences.notifiedKinds.contains(incident.kind) { commands.notify(incident) }
         }
     }
 
@@ -200,9 +189,19 @@ final class AppModel {
         Task { await past.reload() }
     }
 
-    func setIgnored(_ id: String, name: String, _ isIgnored: Bool) { ignoredApps[id] = isIgnored ? name : nil }
+    /// Asks first.
+    func deleteHistory() {
+        let alert = NSAlert()
+        alert.messageText = "Delete all history?"
+        alert.informativeText = "This removes everything Performance has recorded, including past slowdowns. You can't undo this."
+        alert.addButton(withTitle: "Delete").hasDestructiveAction = true
+        alert.addButton(withTitle: "Cancel")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        commands.removeNotifications()
+        Task { await deleteHistoryNow() }
+    }
 
-    func deleteHistory() async {
+    private func deleteHistoryNow() async {
         do {
             try await recorder.deleteAll()
         } catch {
@@ -219,28 +218,64 @@ final class AppModel {
             canQuit: { [isDemo] app in isDemo ? app.kind == .app : app.running != nil },
             quit: { [isDemo] app in if !isDemo { app.running?.terminate() } },
             showInList: { [weak self] in self?.showRunning($0) },
-            isIgnored: { [weak self] in self?.ignoredApps[$0.id] != nil },
-            setIgnored: { [weak self] in self?.setIgnored($0.id, name: $0.name, $1) }
+            isIgnored: { [weak self] in self?.preferences.ignoredApps[$0.id] != nil },
+            setIgnored: { [weak self] in self?.preferences.setIgnored($0.id, name: $0.name, $1) }
         )
     }
 
-    private func showRunning(_ app: AppIdentity) {
-        guard activity?.apps.contains(where: { $0.id == app.id }) == true else {
-            let alert = NSAlert()
-            alert.messageText = "\(app.name) isn't running now"
-            alert.runModal()
-            return
-        }
+    // MARK: - Getting around
+
+    func show(_ screen: Screen) {
+        self.screen = screen
+        commands.showWindow()
+    }
+
+    /// Shows one app in the list of everything running.
+    func showApp(_ id: AppUsage.ID) {
         filter = .all
         search = ""
-        selection = app.id
-        screen = .running
+        selection = id
+        show(.apps)
+    }
+
+    func showIncident(_ id: Incident.ID) {
+        show(.history)
+        past.show(id)
+    }
+
+    func showSettings(_ pane: SettingsPane? = nil) {
+        if let pane { settingsPane = pane }
+        commands.showSettings()
+    }
+
+    private func showRunning(_ app: AppIdentity) {
+        if activity?.apps.contains(where: { $0.id == app.id }) == true { return showApp(app.id) }
+        let alert = NSAlert()
+        alert.messageText = "\(app.name) isn't running now"
+        alert.runModal()
     }
 }
 
-enum Screen: String, CaseIterable { case running = "Running Now", history = "History" }
+/// What views can ask of the rest of the app. Does nothing in demos and screenshots.
+@MainActor
+struct AppCommands {
+    var showWindow: () -> Void = {}
+    var showSettings: () -> Void = {}
+    var closeWelcome: () -> Void = {}
+    var openPanel: () -> Void = {}
+    var notify: (Incident) -> Void = { _ in }
+    var removeNotifications: () -> Void = {}
+}
 
-enum Ranking: String, CaseIterable { case processor = "Processor", memory = "Memory" }
+enum Screen: String, CaseIterable { case overview = "Overview", apps = "Apps", history = "History" }
+
+/// What the panel shows details for.
+enum Metric: String, CaseIterable { case cpu = "CPU", gpu = "GPU", memory = "RAM", power = "Power" }
+
+enum SettingsPane: String, CaseIterable, Identifiable {
+    case general = "General", menuBar = "Menu Bar", notifications = "Notifications", history = "History", about = "About"
+    var id: Self { self }
+}
 
 enum Filter: String, CaseIterable {
     case all = "Everything", app = "Apps", command = "Commands", background = "Background", system = "macOS"

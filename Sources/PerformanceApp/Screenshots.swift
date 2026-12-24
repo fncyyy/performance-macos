@@ -11,13 +11,20 @@ enum Screenshots {
             // A fixed moment, so that the images don't depend on when they were made.
             let now = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 24, hour: 16, minute: 20)) ?? Date()
             let model = AppModel(isDemo: true, demoDate: now)
-            let panel = PanelView(model: model, openWindow: { _ in }, openHistory: { _ in }, deleteHistory: {})
+            let panel = PanelView(model: model)
             save(panel.background(Color(nsColor: .windowBackgroundColor)), titled: false, size: nil, appearance,
                  folder.appendingPathComponent("panel-\(suffix).png"))
 
-            let size = NSSize(width: 1000, height: 620)
+            let size = NSSize(width: 1000, height: 660)
+            save(MainView(model: model), titled: true, size: size, appearance, folder.appendingPathComponent("overview-\(suffix).png"))
+            save(SettingsView(model: model), titled: true, size: NSSize(width: 680, height: 480), appearance,
+                 folder.appendingPathComponent("settings-\(suffix).png"))
+            save(WelcomeView(model: model), titled: true, size: NSSize(width: 460, height: 520), appearance,
+                 folder.appendingPathComponent("welcome-\(suffix).png"))
+
+            model.screen = .apps
             model.selection = "swift"
-            save(MainView(model: model), titled: true, size: size, appearance, folder.appendingPathComponent("window-\(suffix).png"))
+            save(MainView(model: model), titled: true, size: size, appearance, folder.appendingPathComponent("apps-\(suffix).png"))
 
             model.screen = .history
             if let incident = model.recentIncidents.first { model.past.show(incident.id) }

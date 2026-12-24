@@ -6,6 +6,9 @@ public actor ActivityMonitor {
     private var system = SystemSampler()
     private var tracker = ActivityTracker()
     private var lastPS: UInt64?
+    /// Kept apart from `system`, so that looking often doesn't shorten the periods that rates in `sample` cover.
+    private var liveSystem = SystemSampler()
+    private var sensors = SensorSampler()
 
     public init() {}
 
@@ -13,6 +16,13 @@ public actor ActivityMonitor {
     public func refreshSystemMemory() async {
         let rows = await Task.detached(priority: .utility) { ProcessSampler.readMemoryFromTop() }.value
         if !rows.isEmpty { processes.setExactMemory(rows) }
+    }
+
+    /// Just the totals and sensors, without the processes. Cheap enough to call every second.
+    public func live() -> SystemReading {
+        var reading = liveSystem.sample()
+        reading.sensors = sensors.sample()
+        return reading
     }
 
     /// Rates cover the time since the previous call, so the first call reports none.

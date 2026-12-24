@@ -24,17 +24,17 @@ public struct Headline: Equatable, Sendable {
         } else if system.cpu >= 0.7 {
             if let busiest, busiest.cpu >= system.cpu / 2 {
                 title = "\(busiest.name) is keeping your Mac busy"
-                detail = "It's using \(Self.percent(busiest.cpu)) of the processor"
+                detail = "It's using \(Self.percent(busiest.cpu)) of the CPU"
             } else {
                 title = "Several apps are busy at once"
-                detail = "Together they're using \(Self.percent(system.cpu)) of the processor"
+                detail = "Together they're using \(Self.percent(system.cpu)) of the CPU"
             }
             tone = .busy
         } else if let busiest, busiest.identity != .kernel, busiest.cpu * Double(system.cores) >= 0.9 {
             title = "\(busiest.name) is working"
             detail = system.cpu < 0.4
                 ? "Your Mac has plenty of room to spare"
-                : "It's using \(Self.percent(busiest.cpu)) of the processor"
+                : "It's using \(Self.percent(busiest.cpu)) of the CPU"
             tone = .calm
         } else {
             title = "All quiet"

@@ -4,11 +4,35 @@ import PerformanceCore
 /// Made-up activity for screenshots, so nobody's real apps end up in the README.
 @MainActor
 enum DemoData {
-    static let history: [AppModel.Point] = (0..<61).map { index in
-        let x = Double(index)
-        let build = index > 34 ? min(1, Double(index - 34) / 6) * 0.44 : 0
-        let value = 0.13 + 0.035 * sin(x / 3.1) + 0.03 * sin(x / 1.3) + build + (index > 40 ? 0.05 * sin(x / 0.9) : 0)
-        return .init(date: Date(timeIntervalSinceReferenceDate: x * 2), value: value)
+    /// Two minutes of readings, every two seconds.
+    static let live: [SystemReading] = (0..<61).map { index in
+        let x = Double(index), gigabyte = 1_073_741_824.0
+        let work = index > 34 ? min(1, Double(index - 34) / 6) : 0
+        let cpu = 0.13 + 0.035 * sin(x / 3.1) + 0.03 * sin(x / 1.3) + work * 0.44 + (index > 40 ? 0.05 * sin(x / 0.9) : 0)
+        let gpu = 0.08 + 0.04 * sin(x / 4) + work * 0.03
+        let cores = (0..<10).map { core in
+            let sway = 0.25 * sin(x / 2 + Double(core) * 1.9)
+            return CoreUse(isPerformance: core >= 6, use: min(1, max(0.01, (core >= 6 ? cpu * 1.35 : cpu * 0.77) + sway * cpu)))
+        }
+        func sensors(_ part: SensorReading.Temperature.Part, _ names: [String], _ celsius: Double) -> [SensorReading.Temperature] {
+            names.enumerated().map { .init(id: $1, part: part, celsius: celsius + 3 * sin(Double($0) * 2.1)) }
+        }
+        return SystemReading(
+            date: Date(timeIntervalSinceReferenceDate: x * 2), cores: 10, cpu: cpu,
+            memoryUsed: UInt64((10.9 + work * 0.5) * gigabyte), memoryTotal: UInt64(16 * gigabyte), swapUsed: UInt64(0.3 * gigabyte), gpu: gpu,
+            diskRead: 1_100_000 + work * 3_100_000, diskWrite: 2_600_000 + work * 36_000_000,
+            networkIn: 210_000 + 100_000 * sin(x / 5), networkOut: 24_000 + 9_000 * sin(x / 3), coreUse: cores,
+            memory: MemoryBreakdown(
+                app: UInt64((6.2 + work * 0.5) * gigabyte), wired: UInt64(2.1 * gigabyte), compressed: UInt64(2.6 * gigabyte), cached: UInt64(3.7 * gigabyte)
+            ),
+            sensors: SensorReading(
+                systemPower: 5.4 + cpu * 24 + gpu * 6, adapterPower: 31.5,
+                temperatures: sensors(.cpu, ["Te05", "Te09", "Te0H", "Tp01", "Tp05", "Tp09", "Tp0D"], 44 + work * 23)
+                    + sensors(.gpu, ["Tg0G", "Tg0H", "Tg0K", "Tg0L"], 41 + work * 8) + sensors(.storage, ["TH0x"], 36)
+                    + sensors(.battery, ["TB0T", "TB1T"], 31) + sensors(.wifi, ["TW0P"], 38),
+                battery: .init(level: 0.82, isPluggedIn: true, isCharging: true, minutesLeft: 48, cycles: 112, health: 0.94)
+            )
+        )
     }
 
     static let activity: Activity = {
@@ -52,10 +76,7 @@ enum DemoData {
             app(bundle("Calendar", "/System/Applications/Calendar.app"), 0, 0.0002, 0.15, ["Calendar"]),
         ]
         return Activity(
-            system: SystemReading(
-                cores: 10, cpu: history.last?.value ?? 0.6, memoryUsed: UInt64(11.4 * gigabyte), memoryTotal: UInt64(16 * gigabyte),
-                gpu: 0.08, diskRead: 4_200_000, diskWrite: 38_600_000, networkIn: 312_000, networkOut: 24_000
-            ),
+            system: live[live.count - 1],
             apps: apps, recordedSeconds: 3600
         )
     }()

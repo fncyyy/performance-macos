@@ -95,13 +95,18 @@ public struct SystemReading: Sendable {
     public var networkIn: Double
     public var networkOut: Double
     public var thermal: ThermalLevel
+    /// Each core, efficiency cores first.
+    public var coreUse: [CoreUse]
+    public var memory: MemoryBreakdown
+    /// Only filled in for live readings.
+    public var sensors: SensorReading
 
     public init(
         date: Date = Date(), cores: Int = 10, cpu: Double = 0,
         memoryUsed: UInt64 = 0, memoryTotal: UInt64 = 0, swapUsed: UInt64 = 0,
         pressure: MemoryPressure = .normal, gpu: Double? = nil,
         diskRead: Double = 0, diskWrite: Double = 0, networkIn: Double = 0, networkOut: Double = 0,
-        thermal: ThermalLevel = .normal
+        thermal: ThermalLevel = .normal, coreUse: [CoreUse] = [], memory: MemoryBreakdown = .init(), sensors: SensorReading = .init()
     ) {
         self.date = date
         self.cores = cores
@@ -116,5 +121,8 @@ public struct SystemReading: Sendable {
         self.networkIn = networkIn
         self.networkOut = networkOut
         self.thermal = thermal
+        self.coreUse = coreUse
+        self.memory = memory
+        self.sensors = sensors
     }
 }

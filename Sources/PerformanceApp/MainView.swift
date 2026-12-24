@@ -1,13 +1,14 @@
 import SwiftUI
 
-/// What the window shows: what's running now, or what happened before.
+/// What the window shows: every reading, everything running, or what happened before.
 struct MainView: View {
     @Bindable var model: AppModel
 
     var body: some View {
         Group {
             switch model.screen {
-            case .running: ActivityView(model: model)
+            case .overview: OverviewView(model: model)
+            case .apps: ActivityView(model: model)
             case .history:
                 HistoryView(model: model.past, actions: model.historyActions)
                     .safeAreaInset(edge: .top, spacing: 0) { problem }

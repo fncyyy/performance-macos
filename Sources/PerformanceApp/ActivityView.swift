@@ -10,7 +10,7 @@ struct ActivityView: View {
         Table(rows, selection: $model.selection, sortOrder: $model.order) {
             TableColumn("Name", value: \.name, comparator: .localizedStandard) { app in NameCell(app: app) }
                 .width(min: 220, ideal: 380)
-            TableColumn("Processor", value: \.cpu) { app in
+            TableColumn("CPU", value: \.cpu) { app in
                 Number(Headline.percent(app.cpu), isZero: app.cpu < 0.0005)
                     .help(String(format: "%.1f%% in Activity Monitor, which counts each core as 100%%", app.cpu * 100 * cores))
             }

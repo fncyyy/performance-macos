@@ -81,13 +81,19 @@ private func close(_ a: Double?, _ b: Double) -> Bool { abs((a ?? .infinity) - b
     @Test func keepsTheBusiestAndTheLargest() {
         var recorder = MinuteRecorder()
         // Busiest first, largest last, and idle ones with neither.
-        let apps = (0..<30).map { (id: "app \($0)", cpu: Double(30 - $0) / 100, memory: UInt64($0 + 1)) }
-        _ = recorder.add(activity(0, apps: apps + [("idle", 0, 0)]))
+        var apps: [(id: String, cpu: Double, memory: UInt64)] = (0..<30).map { index in
+            (id: "app \(index)", cpu: Double(30 - index) / 100, memory: UInt64(index + 1))
+        }
+        apps.append((id: "idle", cpu: 0, memory: 0))
+        _ = recorder.add(activity(0, apps: apps))
         let ids = recorder.flush()?.apps.map(\.identity.id)
-        #expect(ids == (Array(0..<10) + Array(20..<30)).map { "app \($0)" })
+        // Spelled out in steps, because older compilers give up on it as one expression.
+        let kept: [Int] = Array(0..<10) + Array(20..<30)
+        let expected: [String] = kept.map { "app \($0)" }
+        #expect(ids == expected)
     }
 
-    @Test func theKernelIsKeptOnlyForItsProcessorUse() {
+    @Test func theKernelIsKeptOnlyForItsCPUUse() {
         var recorder = MinuteRecorder()
         _ = recorder.add(activity(0, apps: [("kernel", 0.2, 900), ("a", 0.1, 5)]))
         #expect(recorder.flush()?.apps.map(\.memory) == [0, 5])

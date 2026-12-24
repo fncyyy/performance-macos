@@ -19,7 +19,7 @@ struct AppDetail: View {
                 }
             }
             Section {
-                LabeledContent("Processor", value: Headline.percent(app.cpu))
+                LabeledContent("CPU", value: Headline.percent(app.cpu))
                 if app.memory > 0 { LabeledContent("Memory", value: Format.memory(app)) }
                 if let started = app.started {
                     LabeledContent("Running since", value: started.formatted(date: started.isToday ? .omitted : .abbreviated, time: .shortened))
