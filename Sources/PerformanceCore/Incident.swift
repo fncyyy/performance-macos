@@ -38,7 +38,8 @@ public struct Cause: Codable, Hashable, Sendable {
     public enum Verdict: String, Codable, Sendable {
         /// One app stands out: the first in `apps`.
         case main
-        /// Two or three apps together: the first `count` in `apps`.
+        /// The first `count` in `apps` stand out, but none is behind most of it alone. Usually two or three;
+        /// a single one means the rest was spread over many apps.
         case several
         /// Many apps were busy and none stands out.
         case unclear
@@ -65,7 +66,7 @@ public struct Cause: Codable, Hashable, Sendable {
     }
 
     public var verdict: Verdict
-    /// How many of `apps` the verdict names. 1 for `main`, 2 or 3 for `several`, otherwise 0.
+    /// How many of `apps` the verdict names. 1 for `main`, 1 to 3 for `several`, otherwise 0.
     public var count: Int
     /// The evidence: up to five apps, the most responsible first.
     public var apps: [Share]
