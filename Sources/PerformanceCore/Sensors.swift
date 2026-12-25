@@ -83,6 +83,25 @@ public struct SensorReading: Sendable, Equatable {
     public func hottest(_ part: Temperature.Part) -> Double? { temperatures.filter { $0.part == part }.map(\.celsius).max() }
 }
 
+/// Bridges short gaps: the sensors of a sleeping GPU report nothing useful until it's needed again.
+public struct RecentTemperatures: Sendable {
+    /// Long enough for a nap, short enough that the last reading is still about right.
+    static let nanoseconds: UInt64 = 60_000_000_000
+    private var last: [String: (celsius: Double, at: UInt64)] = [:]
+
+    public init() {}
+
+    /// The new reading if it makes sense, otherwise the last one that did if it's recent.
+    public mutating func value(_ sensor: String, _ celsius: Double?, at now: UInt64) -> Double? {
+        if let celsius, SensorCatalog.isPlausible(celsius: celsius) {
+            last[sensor] = (celsius, now)
+            return celsius
+        }
+        guard let old = last[sensor], now - old.at <= Self.nanoseconds else { return nil }
+        return old.celsius
+    }
+}
+
 /// One processor core.
 public struct CoreUse: Sendable, Equatable {
     /// Performance cores are fast, efficiency cores save power.

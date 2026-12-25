@@ -49,6 +49,7 @@ struct SensorSampler {
 
     private lazy var hardware = Hardware()
     private var slow: Slow?
+    private var recent = RecentTemperatures()
     private var capacityReadAt: UInt64?
 
     init() {}
@@ -83,9 +84,10 @@ struct SensorSampler {
 
     private mutating func temperatures(of isWanted: (SensorReading.Temperature.Part) -> Bool) -> [SensorReading.Temperature] {
         guard let smc = hardware.smc else { return [] }
+        let now = uptimeNanoseconds()
         var found: [SensorReading.Temperature] = []
         for sensor in hardware.temperatures where isWanted(sensor.part) {
-            guard let celsius = smc.read(sensor.key), SensorCatalog.isPlausible(celsius: celsius) else { continue }
+            guard let celsius = recent.value(sensor.name, smc.read(sensor.key), at: now) else { continue }
             found.append(.init(id: sensor.name, part: sensor.part, celsius: celsius))
         }
         return found

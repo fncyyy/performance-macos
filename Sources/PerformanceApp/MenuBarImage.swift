@@ -33,8 +33,8 @@ enum MenuBarImage {
     // MARK: - Drawing
 
     private static let arrowWidth: CGFloat = 10
-    /// A sideways label and the gap after it.
-    private static let sideWidth: CGFloat = 8
+    /// A sideways label and the gaps around it.
+    private static let sideWidth: CGFloat = 9
     private static var sideLabel: NSFont { .systemFont(ofSize: 7, weight: .semibold) }
     private static var label: NSFont { .systemFont(ofSize: 8, weight: .semibold) }
     private static var value: NSFont { .monospacedDigitSystemFont(ofSize: 12, weight: .medium) }
@@ -76,7 +76,8 @@ enum MenuBarImage {
     private static func sideways(_ string: String, _ x: CGFloat) {
         NSGraphicsContext.saveGraphicsState()
         let turn = NSAffineTransform()
-        turn.translateX(by: x + sideLabel.capHeight, yBy: (height - size(string, sideLabel)) / 2)
+        // Round letters are slightly taller than the rest, and the image's edge would cut that off.
+        turn.translateX(by: x + 1 + sideLabel.capHeight, yBy: (height - size(string, sideLabel)) / 2)
         turn.rotate(byDegrees: 90)
         turn.concat()
         text(string, sideLabel, 0, baseline: 0)

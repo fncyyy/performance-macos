@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import PerformanceCore
 import Testing
 @testable import PerformanceApp
@@ -120,6 +120,34 @@ private let all = Set(Preferences.MenuBarItem.allCases)
 
     @Test func smallChangesNeedNoDrawing() {
         #expect(MenuBarReadout(live: [reading(cpu: 0.121)], chosen: [.cpu]) == MenuBarReadout(live: [reading(cpu: 0.119)], chosen: [.cpu]))
+    }
+
+    /// Nothing may touch the edge of the image, where it would be cut off.
+    @Test func nothingIsCutOff() throws {
+        for kind in Preferences.MenuBarItem.allCases {
+            for (merges, share) in [(true, 0.03), (true, 1), (false, 0.08), (false, 1)] {
+                let sensors = SensorReading(
+                    systemPower: 88, temperatures: [.init(id: "a", part: .cpu, celsius: 108), .init(id: "b", part: .gpu, celsius: 88)],
+                    battery: .init(level: share, isPluggedIn: false, isCharging: false)
+                )
+                let now = reading(cpu: share, used: 16 * share, gpu: share, sensors: sensors)
+                let image = MenuBarImage.make(MenuBarReadout(live: [now], chosen: [kind], mergesTemperatures: merges))
+                let wide = Int(image.size.width) * 4, high = Int(image.size.height) * 4
+                let bitmap = try #require(NSBitmapImageRep(
+                    bitmapDataPlanes: nil, pixelsWide: wide, pixelsHigh: high, bitsPerSample: 8, samplesPerPixel: 4,
+                    hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+                ))
+                NSGraphicsContext.saveGraphicsState()
+                NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+                image.draw(in: NSRect(x: 0, y: 0, width: wide, height: high))
+                NSGraphicsContext.restoreGraphicsState()
+                func ink(_ x: Int, _ y: Int) -> Bool { (bitmap.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0.1 }
+                let sides = (0..<high).contains { ink(0, $0) || ink(wide - 1, $0) }
+                let ends = (0..<wide).contains { ink($0, 0) || ink($0, high - 1) }
+                let isEmpty = !(0..<wide).contains { x in (0..<high).contains { ink(x, $0) } }
+                #expect(!sides && !ends && !isEmpty, "\(kind), merged: \(merges), \(share)")
+            }
+        }
     }
 
     @Test func widthStaysTheSameAsNumbersChange() {

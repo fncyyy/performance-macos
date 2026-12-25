@@ -6,6 +6,18 @@ import Testing
         SensorCatalog.choose(from: names, chip: chip).filter { $0.part == part }.map(\.name)
     }
 
+    @Test func aNappingSensorKeepsItsLastReadingForAMinute() {
+        let second: UInt64 = 1_000_000_000
+        var recent = RecentTemperatures()
+        #expect(recent.value("Tg0G", 0, at: 0) == nil)
+        #expect(recent.value("Tg0G", 41, at: 10 * second) == 41)
+        #expect(recent.value("Tg0G", 0, at: 20 * second) == 41)
+        #expect(recent.value("Tg0G", nil, at: 70 * second) == 41)
+        #expect(recent.value("Tg0H", 0, at: 70 * second) == nil)
+        #expect(recent.value("Tg0G", 0, at: 71 * second) == nil)
+        #expect(recent.value("Tg0G", 35, at: 80 * second) == 35)
+    }
+
     @Test func m4UsesTheMiddleSensorOfEachCore() {
         let all = ["Te04", "Te05", "Te06", "Tg0C", "Tg0G", "Tg0H", "Tp00", "Tp01", "Tp02", "Tp3X"]
         #expect(names(.cpu, from: all, chip: "Apple M4") == ["Te05", "Tp01"])
